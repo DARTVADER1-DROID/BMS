@@ -34,8 +34,8 @@ async function command(name: "charge" | "discharge" | "stop"): Promise<void> {
     <div><p class="eyebrow">SIGNAL HISTORY</p><h2>Recent telemetry</h2></div>
     <label class="poll-control">Refresh
       <select :value="state.pollInterval" @change="setPollInterval(Number(($event.target as HTMLSelectElement).value))">
-        <option :value="1000">1 second</option><option :value="2000">2 seconds</option>
-        <option :value="5000">5 seconds</option><option :value="10000">10 seconds</option>
+        <option :value="2000">2 seconds</option><option :value="5000">5 seconds</option>
+        <option :value="10000">10 seconds</option><option :value="30000">30 seconds</option>
       </select>
     </label>
   </section>

@@ -7,7 +7,7 @@ on:
       - "frontend-vue/**"
       - ".github/workflows/frontend.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/bms-fleet-management]
     paths:
       - "frontend-vue/**"
       - ".github/workflows/frontend.yml"

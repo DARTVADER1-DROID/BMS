@@ -114,9 +114,16 @@ async function registerBattery(input: FleetRegistration): Promise<void> {
       !/^[A-Fa-f0-9]{64}$/.test(input.device_token)) {
     throw new Error("Enter a valid battery ID, name and generated device token.");
   }
-  await api.fleetRegister(input);
-  await refresh();
-  state.selectedId = input.id;
+  const configurationError = validateFleetConfiguration(input);
+  if (configurationError) throw new Error(configurationError);
+  try {
+    await api.fleetRegister(input);
+    await refresh();
+    if (!state.batteries.some((battery) => battery.id === input.id)) await refresh();
+    state.selectedId = input.id;
+  } catch (error) {
+    throw new Error(friendlyError(error));
+  }
 }
 
 async function removeBattery(id: string): Promise<void> {
@@ -125,6 +132,7 @@ async function removeBattery(id: string): Promise<void> {
   try {
     await api.fleetRemove(id);
     await refresh();
+    if (state.batteries.some((battery) => battery.id === id)) await refresh();
   } catch (error) {
     state.error = friendlyError(error);
     throw error;
@@ -137,8 +145,8 @@ async function runControl(id: string, action: FleetAction): Promise<void> {
   const battery = state.batteries.find((item) => item.id === id);
   if (!battery || !isValidFleetId(id)) throw new Error("Select a registered battery first.");
   if (!battery.control_enabled) throw new Error("Controls are not commissioned for this battery.");
-  if (action !== "stop" && (!battery.safe || !battery.online)) {
-    throw new Error("Charge and discharge require an online battery with a safe status.");
+  if (action !== "stop" && (battery.state !== "idle" || !battery.safe || !battery.online)) {
+    throw new Error("Charge and discharge require an online, safe battery in the idle state.");
   }
   state.actionBusy = id + ":" + action;
   try {

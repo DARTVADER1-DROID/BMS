@@ -18,6 +18,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let controller: AbortController | null = null;
 let inFlight: Promise<void> | null = null;
 let requestGeneration = 0;
+let pollGeneration = 0;
 
 const selected = computed(
   () => state.batteries.find((battery) => battery.id === state.selectedId) ?? null,
@@ -91,19 +92,23 @@ async function refresh(): Promise<void> {
   return inFlight;
 }
 
-async function poll(): Promise<void> {
+async function poll(generation: number): Promise<void> {
   await refresh();
-  if (active) timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+  if (active && generation === pollGeneration) {
+    timer = setTimeout(() => void poll(generation), POLL_INTERVAL_MS);
+  }
 }
 
 function startPolling(): void {
   if (active) return;
   active = true;
-  void poll();
+  const generation = ++pollGeneration;
+  void poll(generation);
 }
 
 function stopPolling(): void {
   active = false;
+  pollGeneration++;
   if (timer !== null) clearTimeout(timer);
   timer = null;
   controller?.abort();

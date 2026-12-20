@@ -9,7 +9,7 @@ const state = reactive({
   soc: null as number | null, soh: null as number | null, rul: null as number | null,
   warnings: [] as string[], voltageHistory: [] as number[],
   currentHistory: [] as number[], temperatureHistory: [] as number[],
-  loading: false, lastUpdated: null as Date | null, pollInterval: 1000, error: "",
+  loading: false, lastUpdated: null as Date | null, pollInterval: 5000, error: "",
 });
 let timer: ReturnType<typeof setInterval> | null = null;
 let polling = false;
@@ -60,7 +60,7 @@ function startPolling(): void {
   timer = setInterval(() => void refresh(), state.pollInterval);
 }
 function setPollInterval(milliseconds: number): void {
-  if (![1000, 2000, 5000, 10000].includes(milliseconds)) return;
+  if (![2000, 5000, 10000, 30000].includes(milliseconds)) return;
   state.pollInterval = milliseconds;
   if (timer !== null) startPolling();
 }

@@ -1,21 +1,462 @@
 #define _POSIX_C_SOURCE 200809L
+
 #include "fleet_manager.h"
+
 #include <math.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <string.h>
-static bool text_valid(const char*s,size_t max,bool spaces){if(!s)return false;size_t n=strlen(s);if(!n||n>max)return false;for(size_t i=0;i<n;i++){unsigned char c=(unsigned char)s[i];if(c<32||c==127||(!spaces&&!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='-'||c=='_'||c=='.')))return false;}return true;}
-static bool cfg_valid(const BmsFleetConfig*c){return c&&isfinite(c->voltage_min)&&isfinite(c->voltage_max)&&isfinite(c->current_min)&&isfinite(c->current_max)&&isfinite(c->temperature_min)&&isfinite(c->temperature_max)&&isfinite(c->soc_voltage_min)&&isfinite(c->soc_voltage_max)&&isfinite(c->rated_useful_life)&&c->voltage_min<c->voltage_max&&c->current_min<c->current_max&&c->temperature_min<c->temperature_max&&c->soc_voltage_min<c->soc_voltage_max&&c->rated_useful_life>=0&&c->voltage_min>=-1000&&c->voltage_max<=1000&&c->current_min>=-10000&&c->current_max<=10000&&c->temperature_min>=-200&&c->temperature_max<=300&&c->soc_voltage_min>=-1000&&c->soc_voltage_max<=1000;}
-static bool digest_token(const char*t,unsigned char d[32]){unsigned int n=0;return text_valid(t,256,false)&&strlen(t)>=32&&EVP_Digest(t,strlen(t),d,&n,EVP_sha256(),NULL)==1&&n==32;}
-static BmsFleetEntry* find(BmsFleetManager*f,const char*id){for(size_t i=0;i<BMS_FLEET_CAPACITY;i++)if(f->entries[i].occupied&&strcmp(f->entries[i].id,id)==0)return &f->entries[i];return NULL;}
-static void snap(BmsFleetEntry*e,BmsFleetSnapshot*o){memset(o,0,sizeof(*o));memcpy(o->id,e->id,sizeof(o->id));memcpy(o->name,e->name,sizeof(o->name));pthread_mutex_lock(&e->bms.lock);o->state=e->bms.state;o->online=e->bms.hardware_connected;o->control_enabled=e->bms.control_enabled;o->voltage=e->bms.voltage;o->current=e->bms.current;o->temperature=e->bms.temperature;o->last_seen=e->bms.last_seen;o->cycle_count=e->bms.cycle_count;pthread_mutex_unlock(&e->bms.lock);o->safe=bms_is_safe(&e->bms);}
-FleetResult fleet_init(BmsFleetManager*f){if(!f)return FLEET_ERR_INVALID;memset(f,0,sizeof(*f));if(pthread_rwlock_init(&f->lock,NULL))return FLEET_ERR_INVALID;f->initialized=true;return FLEET_OK;}
-void fleet_destroy(BmsFleetManager*f){if(!f||!f->initialized)return;pthread_rwlock_wrlock(&f->lock);for(size_t i=0;i<BMS_FLEET_CAPACITY;i++)if(f->entries[i].occupied){bms_destroy(&f->entries[i].bms);pthread_mutex_destroy(&f->entries[i].telemetry_lock);OPENSSL_cleanse(&f->entries[i],sizeof(f->entries[i]));}f->count=0;f->initialized=false;pthread_rwlock_unlock(&f->lock);pthread_rwlock_destroy(&f->lock);}
-FleetResult fleet_register(BmsFleetManager*f,const char*id,const char*name,const char*token,const BmsFleetConfig*c){unsigned char d[32];if(!f||!f->initialized||!text_valid(id,36,false)||!text_valid(name,63,true)||!digest_token(token,d)||!cfg_valid(c)){OPENSSL_cleanse(d,sizeof(d));return FLEET_ERR_INVALID;}pthread_rwlock_wrlock(&f->lock);if(find(f,id)){pthread_rwlock_unlock(&f->lock);OPENSSL_cleanse(d,32);return FLEET_ERR_DUPLICATE;}for(size_t i=0;i<BMS_FLEET_CAPACITY;i++)if(f->entries[i].occupied&&CRYPTO_memcmp(d,f->entries[i].token_hash,32)==0){pthread_rwlock_unlock(&f->lock);OPENSSL_cleanse(d,32);return FLEET_ERR_DUPLICATE_CREDENTIAL;}BmsFleetEntry*e=NULL;for(size_t i=0;i<BMS_FLEET_CAPACITY;i++)if(!f->entries[i].occupied){e=&f->entries[i];break;}if(!e){pthread_rwlock_unlock(&f->lock);OPENSSL_cleanse(d,32);return FLEET_ERR_FULL;}memset(e,0,sizeof(*e));memcpy(e->id,id,strlen(id)+1);memcpy(e->name,name,strlen(name)+1);memcpy(e->token_hash,d,32);if(pthread_mutex_init(&e->telemetry_lock,NULL)!=0){OPENSSL_cleanse(e,sizeof(*e));pthread_rwlock_unlock(&f->lock);OPENSSL_cleanse(d,32);return FLEET_ERR_INVALID;}bms_init(&e->bms);pthread_mutex_lock(&e->bms.lock);e->bms.voltage_min=c->voltage_min;e->bms.voltage_max=c->voltage_max;e->bms.current_min=c->current_min;e->bms.current_max=c->current_max;e->bms.temperature_min=c->temperature_min;e->bms.temperature_max=c->temperature_max;e->bms.soc_voltage_min=c->soc_voltage_min;e->bms.soc_voltage_max=c->soc_voltage_max;e->bms.rated_useful_life=c->rated_useful_life;e->bms.control_enabled=c->control_enabled;e->bms.hardware_connected=false;pthread_mutex_unlock(&e->bms.lock);e->occupied=true;f->count++;pthread_rwlock_unlock(&f->lock);OPENSSL_cleanse(d,32);return FLEET_OK;}
-FleetResult fleet_unregister(BmsFleetManager*f,const char*id){if(!f||!f->initialized||!text_valid(id,36,false))return FLEET_ERR_INVALID;pthread_rwlock_wrlock(&f->lock);BmsFleetEntry*e=find(f,id);if(!e){pthread_rwlock_unlock(&f->lock);return FLEET_ERR_NOT_FOUND;}bms_destroy(&e->bms);pthread_mutex_destroy(&e->telemetry_lock);OPENSSL_cleanse(e,sizeof(*e));f->count--;pthread_rwlock_unlock(&f->lock);return FLEET_OK;}
-FleetResult fleet_update_telemetry(BmsFleetManager*f,const char*id,const char*token,double v,double a,double t,double now,uint64_t sequence){unsigned char d[32]={0};if(!f||!f->initialized||!text_valid(id,36,false)||!digest_token(token,d)||!isfinite(now)||now<0){OPENSSL_cleanse(d,32);return FLEET_ERR_INVALID;}pthread_rwlock_rdlock(&f->lock);BmsFleetEntry*e=find(f,id);if(!e){pthread_rwlock_unlock(&f->lock);OPENSSL_cleanse(d,32);return FLEET_ERR_NOT_FOUND;}bool ok=CRYPTO_memcmp(d,e->token_hash,32)==0;OPENSSL_cleanse(d,32);pthread_mutex_lock(&e->telemetry_lock);FleetResult r=!ok?FLEET_ERR_UNAUTHORIZED:(e->has_sequence&&sequence<=e->last_sequence?FLEET_ERR_REPLAY:(bms_update_telemetry(&e->bms,v,a,t,now)==BMS_OK?FLEET_OK:FLEET_ERR_INVALID));if(r==FLEET_OK){e->last_sequence=sequence;e->has_sequence=true;}pthread_mutex_unlock(&e->telemetry_lock);pthread_rwlock_unlock(&f->lock);return r;}
-FleetResult fleet_control(BmsFleetManager*f,const char*id,BmsState state){if(!f||!f->initialized||!text_valid(id,36,false))return FLEET_ERR_INVALID;pthread_rwlock_rdlock(&f->lock);BmsFleetEntry*e=find(f,id);if(!e){pthread_rwlock_unlock(&f->lock);return FLEET_ERR_NOT_FOUND;}BmsResult r=state==BMS_IDLE?bms_stop(&e->bms):state==BMS_CHARGING?bms_start_charging(&e->bms):state==BMS_DISCHARGING?bms_start_discharging(&e->bms):BMS_ERR_INVALID;pthread_rwlock_unlock(&f->lock);return r==BMS_OK?FLEET_OK:r==BMS_ERR_TRANSITION?FLEET_ERR_TRANSITION:r==BMS_ERR_UNSAFE?FLEET_ERR_UNSAFE:r==BMS_ERR_DISABLED?FLEET_ERR_DISABLED:FLEET_ERR_BMS;}
-FleetResult fleet_snapshot(BmsFleetManager*f,const char*id,BmsFleetSnapshot*o){if(!f||!f->initialized||!o||!text_valid(id,36,false))return FLEET_ERR_INVALID;pthread_rwlock_rdlock(&f->lock);BmsFleetEntry*e=find(f,id);if(e)snap(e,o);pthread_rwlock_unlock(&f->lock);return e?FLEET_OK:FLEET_ERR_NOT_FOUND;}
-FleetResult fleet_list(BmsFleetManager*f,BmsFleetSnapshot*out,size_t cap,size_t*count){if(!f||!f->initialized||!count||(!out&&cap))return FLEET_ERR_INVALID;pthread_rwlock_rdlock(&f->lock);*count=f->count;if(cap<f->count){pthread_rwlock_unlock(&f->lock);return FLEET_ERR_FULL;}size_t n=0;for(size_t i=0;i<BMS_FLEET_CAPACITY;i++)if(f->entries[i].occupied)snap(&f->entries[i],&out[n++]);pthread_rwlock_unlock(&f->lock);return FLEET_OK;}
-void fleet_tick(BmsFleetManager*f,double now){if(!f||!f->initialized||!isfinite(now)||now<0)return;pthread_rwlock_rdlock(&f->lock);for(size_t i=0;i<BMS_FLEET_CAPACITY;i++)if(f->entries[i].occupied)bms_tick(&f->entries[i].bms,now);pthread_rwlock_unlock(&f->lock);}
-const char*fleet_result_name(FleetResult r){switch(r){case FLEET_OK:return"ok";case FLEET_ERR_INVALID:return"invalid_request";case FLEET_ERR_NOT_FOUND:return"battery_not_found";case FLEET_ERR_DUPLICATE:return"duplicate_battery";case FLEET_ERR_DUPLICATE_CREDENTIAL:return"device_token_already_assigned";case FLEET_ERR_FULL:return"fleet_capacity_reached";case FLEET_ERR_UNAUTHORIZED:return"unauthorized_device";case FLEET_ERR_TRANSITION:return"invalid_state_transition";case FLEET_ERR_UNSAFE:return"safety_interlock";case FLEET_ERR_DISABLED:return"control_not_commissioned";case FLEET_ERR_REPLAY:return"replayed_or_out_of_order_telemetry";case FLEET_ERR_BMS:return"bms_operation_rejected";default:return"unknown_error";}}
+
+static bool text_valid(const char *value, size_t max_length, bool allow_spaces)
+{
+    if (value == NULL) {
+        return false;
+    }
+
+    size_t length = strlen(value);
+    if (length == 0 || length > max_length) {
+        return false;
+    }
+
+    for (size_t i = 0; i < length; ++i) {
+        unsigned char ch = (unsigned char)value[i];
+        bool is_alphanumeric =
+            (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+            (ch >= '0' && ch <= '9');
+        bool is_allowed_punctuation =
+            ch == '-' || ch == '_' || ch == '.';
+
+        if (ch < 32 || ch == 127 ||
+            (!allow_spaces && !is_alphanumeric && !is_allowed_punctuation)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static bool config_valid(const BmsFleetConfig *config)
+{
+    return config != NULL &&
+           isfinite(config->voltage_min) &&
+           isfinite(config->voltage_max) &&
+           isfinite(config->current_min) &&
+           isfinite(config->current_max) &&
+           isfinite(config->temperature_min) &&
+           isfinite(config->temperature_max) &&
+           isfinite(config->soc_voltage_min) &&
+           isfinite(config->soc_voltage_max) &&
+           isfinite(config->rated_useful_life) &&
+           config->voltage_min < config->voltage_max &&
+           config->current_min < config->current_max &&
+           config->temperature_min < config->temperature_max &&
+           config->soc_voltage_min < config->soc_voltage_max &&
+           config->rated_useful_life >= 0 &&
+           config->voltage_min >= -1000 &&
+           config->voltage_max <= 1000 &&
+           config->current_min >= -10000 &&
+           config->current_max <= 10000 &&
+           config->temperature_min >= -200 &&
+           config->temperature_max <= 300 &&
+           config->soc_voltage_min >= -1000 &&
+           config->soc_voltage_max <= 1000;
+}
+
+static bool digest_token(const char *token, unsigned char digest[32])
+{
+    unsigned int digest_length = 0;
+
+    return text_valid(token, 256, false) &&
+           strlen(token) >= 32 &&
+           EVP_Digest(
+               token,
+               strlen(token),
+               digest,
+               &digest_length,
+               EVP_sha256(),
+               NULL) == 1 &&
+           digest_length == 32;
+}
+
+static BmsFleetEntry *find_entry(BmsFleetManager *fleet, const char *id)
+{
+    for (size_t i = 0; i < BMS_FLEET_CAPACITY; ++i) {
+        BmsFleetEntry *entry = &fleet->entries[i];
+        if (entry->occupied && strcmp(entry->id, id) == 0) {
+            return entry;
+        }
+    }
+
+    return NULL;
+}
+
+static void make_snapshot(BmsFleetEntry *entry, BmsFleetSnapshot *snapshot)
+{
+    memset(snapshot, 0, sizeof(*snapshot));
+    memcpy(snapshot->id, entry->id, sizeof(snapshot->id));
+    memcpy(snapshot->name, entry->name, sizeof(snapshot->name));
+
+    pthread_mutex_lock(&entry->bms.lock);
+    snapshot->state = entry->bms.state;
+    snapshot->online = entry->bms.hardware_connected;
+    snapshot->control_enabled = entry->bms.control_enabled;
+    snapshot->voltage = entry->bms.voltage;
+    snapshot->current = entry->bms.current;
+    snapshot->temperature = entry->bms.temperature;
+    snapshot->last_seen = entry->bms.last_seen;
+    snapshot->cycle_count = entry->bms.cycle_count;
+    pthread_mutex_unlock(&entry->bms.lock);
+
+    snapshot->safe = bms_is_safe(&entry->bms);
+}
+
+FleetResult fleet_init(BmsFleetManager *fleet)
+{
+    if (fleet == NULL) {
+        return FLEET_ERR_INVALID;
+    }
+
+    memset(fleet, 0, sizeof(*fleet));
+    if (pthread_rwlock_init(&fleet->lock, NULL) != 0) {
+        return FLEET_ERR_INVALID;
+    }
+
+    fleet->initialized = true;
+    return FLEET_OK;
+}
+
+void fleet_destroy(BmsFleetManager *fleet)
+{
+    if (fleet == NULL || !fleet->initialized) {
+        return;
+    }
+
+    pthread_rwlock_wrlock(&fleet->lock);
+    for (size_t i = 0; i < BMS_FLEET_CAPACITY; ++i) {
+        BmsFleetEntry *entry = &fleet->entries[i];
+        if (!entry->occupied) {
+            continue;
+        }
+
+        bms_destroy(&entry->bms);
+        pthread_mutex_destroy(&entry->telemetry_lock);
+        OPENSSL_cleanse(entry, sizeof(*entry));
+    }
+
+    fleet->count = 0;
+    fleet->initialized = false;
+    pthread_rwlock_unlock(&fleet->lock);
+    pthread_rwlock_destroy(&fleet->lock);
+}
+
+FleetResult fleet_register(
+    BmsFleetManager *fleet,
+    const char *id,
+    const char *name,
+    const char *token,
+    const BmsFleetConfig *config)
+{
+    unsigned char digest[32] = {0};
+
+    if (fleet == NULL || !fleet->initialized ||
+        !text_valid(id, BMS_FLEET_ID_MAX, false) ||
+        !text_valid(name, BMS_FLEET_NAME_MAX, true) ||
+        !digest_token(token, digest) ||
+        !config_valid(config)) {
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_wrlock(&fleet->lock);
+
+    if (find_entry(fleet, id) != NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_DUPLICATE;
+    }
+
+    for (size_t i = 0; i < BMS_FLEET_CAPACITY; ++i) {
+        BmsFleetEntry *entry = &fleet->entries[i];
+        if (entry->occupied &&
+            CRYPTO_memcmp(digest, entry->token_hash, sizeof(digest)) == 0) {
+            pthread_rwlock_unlock(&fleet->lock);
+            OPENSSL_cleanse(digest, sizeof(digest));
+            return FLEET_ERR_DUPLICATE_CREDENTIAL;
+        }
+    }
+
+    BmsFleetEntry *entry = NULL;
+    for (size_t i = 0; i < BMS_FLEET_CAPACITY; ++i) {
+        if (!fleet->entries[i].occupied) {
+            entry = &fleet->entries[i];
+            break;
+        }
+    }
+
+    if (entry == NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_FULL;
+    }
+
+    memset(entry, 0, sizeof(*entry));
+    memcpy(entry->id, id, strlen(id) + 1);
+    memcpy(entry->name, name, strlen(name) + 1);
+    memcpy(entry->token_hash, digest, sizeof(digest));
+
+    if (pthread_mutex_init(&entry->telemetry_lock, NULL) != 0) {
+        OPENSSL_cleanse(entry, sizeof(*entry));
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_INVALID;
+    }
+
+    bms_init(&entry->bms);
+
+    pthread_mutex_lock(&entry->bms.lock);
+    entry->bms.voltage_min = config->voltage_min;
+    entry->bms.voltage_max = config->voltage_max;
+    entry->bms.current_min = config->current_min;
+    entry->bms.current_max = config->current_max;
+    entry->bms.temperature_min = config->temperature_min;
+    entry->bms.temperature_max = config->temperature_max;
+    entry->bms.soc_voltage_min = config->soc_voltage_min;
+    entry->bms.soc_voltage_max = config->soc_voltage_max;
+    entry->bms.rated_useful_life = config->rated_useful_life;
+    entry->bms.control_enabled = config->control_enabled;
+    entry->bms.hardware_connected = false;
+    pthread_mutex_unlock(&entry->bms.lock);
+
+    entry->occupied = true;
+    fleet->count++;
+
+    pthread_rwlock_unlock(&fleet->lock);
+    OPENSSL_cleanse(digest, sizeof(digest));
+    return FLEET_OK;
+}
+
+FleetResult fleet_unregister(BmsFleetManager *fleet, const char *id)
+{
+    if (fleet == NULL || !fleet->initialized ||
+        !text_valid(id, BMS_FLEET_ID_MAX, false)) {
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_wrlock(&fleet->lock);
+    BmsFleetEntry *entry = find_entry(fleet, id);
+    if (entry == NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_NOT_FOUND;
+    }
+
+    bms_destroy(&entry->bms);
+    pthread_mutex_destroy(&entry->telemetry_lock);
+    OPENSSL_cleanse(entry, sizeof(*entry));
+    fleet->count--;
+
+    pthread_rwlock_unlock(&fleet->lock);
+    return FLEET_OK;
+}
+
+FleetResult fleet_update_telemetry(
+    BmsFleetManager *fleet,
+    const char *id,
+    const char *token,
+    double voltage,
+    double current,
+    double temperature,
+    double received_at,
+    uint64_t sequence)
+{
+    unsigned char digest[32] = {0};
+
+    if (fleet == NULL || !fleet->initialized ||
+        !text_valid(id, BMS_FLEET_ID_MAX, false) ||
+        !digest_token(token, digest) ||
+        !isfinite(received_at) || received_at < 0) {
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    BmsFleetEntry *entry = find_entry(fleet, id);
+    if (entry == NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_NOT_FOUND;
+    }
+
+    bool authorized =
+        CRYPTO_memcmp(digest, entry->token_hash, sizeof(digest)) == 0;
+    OPENSSL_cleanse(digest, sizeof(digest));
+
+    pthread_mutex_lock(&entry->telemetry_lock);
+
+    FleetResult result;
+    if (!authorized) {
+        result = FLEET_ERR_UNAUTHORIZED;
+    } else if (entry->has_sequence && sequence <= entry->last_sequence) {
+        result = FLEET_ERR_REPLAY;
+    } else if (bms_update_telemetry(
+                   &entry->bms,
+                   voltage,
+                   current,
+                   temperature,
+                   received_at) != BMS_OK) {
+        result = FLEET_ERR_INVALID;
+    } else {
+        entry->last_sequence = sequence;
+        entry->has_sequence = true;
+        result = FLEET_OK;
+    }
+
+    pthread_mutex_unlock(&entry->telemetry_lock);
+    pthread_rwlock_unlock(&fleet->lock);
+    return result;
+}
+
+FleetResult fleet_control(BmsFleetManager *fleet, const char *id, BmsState state)
+{
+    if (fleet == NULL || !fleet->initialized ||
+        !text_valid(id, BMS_FLEET_ID_MAX, false)) {
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    BmsFleetEntry *entry = find_entry(fleet, id);
+    if (entry == NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_NOT_FOUND;
+    }
+
+    BmsResult result;
+    switch (state) {
+    case BMS_IDLE:
+        result = bms_stop(&entry->bms);
+        break;
+    case BMS_CHARGING:
+        result = bms_start_charging(&entry->bms);
+        break;
+    case BMS_DISCHARGING:
+        result = bms_start_discharging(&entry->bms);
+        break;
+    default:
+        result = BMS_ERR_INVALID;
+        break;
+    }
+
+    pthread_rwlock_unlock(&fleet->lock);
+
+    if (result == BMS_OK) {
+        return FLEET_OK;
+    }
+    if (result == BMS_ERR_TRANSITION) {
+        return FLEET_ERR_TRANSITION;
+    }
+    if (result == BMS_ERR_UNSAFE) {
+        return FLEET_ERR_UNSAFE;
+    }
+    if (result == BMS_ERR_DISABLED) {
+        return FLEET_ERR_DISABLED;
+    }
+
+    return FLEET_ERR_BMS;
+}
+
+FleetResult fleet_snapshot(
+    BmsFleetManager *fleet,
+    const char *id,
+    BmsFleetSnapshot *snapshot)
+{
+    if (fleet == NULL || !fleet->initialized || snapshot == NULL ||
+        !text_valid(id, BMS_FLEET_ID_MAX, false)) {
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    BmsFleetEntry *entry = find_entry(fleet, id);
+    if (entry != NULL) {
+        make_snapshot(entry, snapshot);
+    }
+    pthread_rwlock_unlock(&fleet->lock);
+
+    return entry != NULL ? FLEET_OK : FLEET_ERR_NOT_FOUND;
+}
+
+FleetResult fleet_list(
+    BmsFleetManager *fleet,
+    BmsFleetSnapshot *snapshots,
+    size_t capacity,
+    size_t *count)
+{
+    if (fleet == NULL || !fleet->initialized || count == NULL ||
+        (snapshots == NULL && capacity != 0)) {
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    *count = fleet->count;
+
+    if (capacity < fleet->count) {
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_FULL;
+    }
+
+    size_t index = 0;
+    for (size_t i = 0; i < BMS_FLEET_CAPACITY; ++i) {
+        if (fleet->entries[i].occupied) {
+            make_snapshot(&fleet->entries[i], &snapshots[index]);
+            index++;
+        }
+    }
+
+    pthread_rwlock_unlock(&fleet->lock);
+    return FLEET_OK;
+}
+
+void fleet_tick(BmsFleetManager *fleet, double now)
+{
+    if (fleet == NULL || !fleet->initialized || !isfinite(now) || now < 0) {
+        return;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    for (size_t i = 0; i < BMS_FLEET_CAPACITY; ++i) {
+        if (fleet->entries[i].occupied) {
+            bms_tick(&fleet->entries[i].bms, now);
+        }
+    }
+    pthread_rwlock_unlock(&fleet->lock);
+}
+
+const char *fleet_result_name(FleetResult result)
+{
+    switch (result) {
+    case FLEET_OK:
+        return "ok";
+    case FLEET_ERR_INVALID:
+        return "invalid_request";
+    case FLEET_ERR_NOT_FOUND:
+        return "battery_not_found";
+    case FLEET_ERR_DUPLICATE:
+        return "duplicate_battery";
+    case FLEET_ERR_DUPLICATE_CREDENTIAL:
+        return "device_token_already_assigned";
+    case FLEET_ERR_FULL:
+        return "fleet_capacity_reached";
+    case FLEET_ERR_UNAUTHORIZED:
+        return "unauthorized_device";
+    case FLEET_ERR_TRANSITION:
+        return "invalid_state_transition";
+    case FLEET_ERR_UNSAFE:
+        return "safety_interlock";
+    case FLEET_ERR_DISABLED:
+        return "control_not_commissioned";
+    case FLEET_ERR_REPLAY:
+        return "replayed_or_out_of_order_telemetry";
+    case FLEET_ERR_BMS:
+        return "bms_operation_rejected";
+    default:
+        return "unknown_error";
+    }
+}

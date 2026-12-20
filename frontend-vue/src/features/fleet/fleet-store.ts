@@ -18,7 +18,6 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 let controller: AbortController | null = null;
 let inFlight: Promise<void> | null = null;
 let requestGeneration = 0;
-let requestGeneration = 0;
 
 const selected = computed(
   () => state.batteries.find((battery) => battery.id === state.selectedId) ?? null,
@@ -80,10 +79,12 @@ async function refresh(): Promise<void> {
         state.error = friendlyError(error);
       }
     } finally {
-      if (controller === currentController) controller = null;
-      state.loading = false;
-      state.refreshing = false;
-      inFlight = null;
+      if (generation === requestGeneration) {
+        if (controller === currentController) controller = null;
+        state.loading = false;
+        state.refreshing = false;
+        inFlight = null;
+      }
     }
   })();
   return inFlight;

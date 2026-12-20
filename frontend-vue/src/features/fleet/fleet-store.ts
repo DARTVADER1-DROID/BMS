@@ -16,7 +16,9 @@ const state = reactive({
 let active = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let controller: AbortController | null = null;
-let inFlight: Promise<void> | null = null;\nlet requestGeneration = 0;
+let inFlight: Promise<void> | null = null;
+let requestGeneration = 0;
+let requestGeneration = 0;
 
 const selected = computed(
   () => state.batteries.find((battery) => battery.id === state.selectedId) ?? null,
@@ -46,6 +48,7 @@ async function refresh(): Promise<void> {
   if (inFlight) return inFlight;
   controller = new AbortController();
   const currentController = controller;
+  const generation = ++requestGeneration;
   state.refreshing = true;
   state.loading = state.batteries.length === 0;
   inFlight = (async () => {
@@ -103,6 +106,10 @@ function stopPolling(): void {
   timer = null;
   controller?.abort();
   controller = null;
+  requestGeneration++;
+  inFlight = null;
+  state.loading = false;
+  state.refreshing = false;
 }
 
 function selectBattery(id: string): void {

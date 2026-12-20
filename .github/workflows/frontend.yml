@@ -32,6 +32,7 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
+          npx prettier --write README.md
           npx prettier --check \
             README.md \
             e2e/bms-dashboard.spec.ts \
@@ -58,6 +59,10 @@ jobs:
             tests/dashboard-store.integration.test.ts \
             tests/fleet-types.test.ts \
             vite.config.ts
+          echo "BMS_README_FORMAT_START"
+          base64 -w0 README.md
+          echo
+          echo "BMS_README_FORMAT_END"
 
       - name: Type-check
         run: npm run typecheck

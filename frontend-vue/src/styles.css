@@ -88,3 +88,58 @@ select,input { border: 1px solid var(--border); border-radius: 8px; background: 
   .lower-grid,.cycle-layout { grid-template-columns: 1fr; } .control-grid { grid-template-columns: 1fr; }
   .footer { gap: 10px; flex-direction: column; }
 }
+
+/* Fleet management */
+.fleet-heading-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:9px; }
+.fleet-register-panel { margin-bottom:18px; }
+.fleet-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:13px; }
+.fleet-form label { display:flex; flex-direction:column; gap:7px; color:var(--muted); font-size:11px; }
+.fleet-form input:not([type="checkbox"]) { width:100%; min-width:0; }
+.commission-check { display:flex !important; flex-direction:row !important; align-items:flex-start; gap:11px !important; margin:18px 0 12px; color:#e8f1ed !important; }
+.commission-check input { margin-top:3px; accent-color:var(--green); }
+.commission-check span,.commission-check small { display:block; }
+.commission-check small { margin-top:4px; color:var(--muted); line-height:1.5; }
+.token-reveal { padding:16px; border:1px solid rgba(73,226,164,.3); border-radius:12px; background:rgba(73,226,164,.06); }
+.token-reveal strong { color:var(--green); }
+.token-reveal p { margin:8px 0 12px; color:var(--muted); font-size:12px; }
+.token-reveal code { display:block; overflow-wrap:anywhere; padding:12px; border-radius:8px; background:#07100c; color:#b5f5d8; font:12px ui-monospace,monospace; user-select:all; }
+.token-actions { display:flex; flex-wrap:wrap; gap:9px; margin-top:12px; }
+.fleet-empty { display:flex; flex-direction:column; align-items:flex-start; gap:9px; }
+.fleet-layout { display:grid; grid-template-columns:minmax(260px,.85fr) minmax(0,1.5fr); align-items:start; gap:14px; }
+.fleet-list,.fleet-detail { min-width:0; }
+.fleet-device { display:grid; grid-template-columns:minmax(0,1fr) auto; width:100%; gap:6px 10px; padding:13px 11px; border:1px solid transparent; border-top-color:var(--border); border-radius:9px; text-align:left; color:inherit; background:transparent; }
+.fleet-device:hover,.fleet-device-active { border-color:rgba(73,226,164,.28); background:rgba(73,226,164,.055); }
+.fleet-device-main { min-width:0; }
+.fleet-device-main strong,.fleet-device-main small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fleet-device-main strong { font-size:12px; }
+.fleet-device-main small { margin-top:4px; color:var(--muted); font:10px ui-monospace,monospace; }
+.fleet-device-status { align-self:center; font:10px ui-monospace,monospace; white-space:nowrap; }
+.fleet-device-state { grid-column:1/-1; color:var(--muted); font:10px ui-monospace,monospace; text-transform:uppercase; }
+.fleet-detail-heading { align-items:flex-start; }
+.fleet-detail-heading h2 { overflow-wrap:anywhere; }
+.fleet-status-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.fleet-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.fleet-metrics > div { min-width:0; padding:13px; border:1px solid var(--border); border-radius:10px; background:rgba(4,14,9,.25); }
+.fleet-metrics span,.fleet-metrics strong { display:block; }
+.fleet-metrics span { color:var(--muted); font-size:10px; }
+.fleet-metrics strong { overflow-wrap:anywhere; margin-top:7px; font:600 clamp(16px,2vw,21px) ui-monospace,monospace; }
+.fleet-metrics small { color:var(--muted); font-size:10px; }
+.fleet-meta { margin:10px 0 20px; }
+.fleet-controls { padding-top:16px; border-top:1px solid var(--border); }
+.fleet-updated { margin:14px 0 0; text-align:right; }
+@media (max-width:900px) {
+  .fleet-layout { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:600px) {
+  .fleet-heading-actions { width:100%; justify-content:flex-start; }
+  .fleet-heading-actions .button { flex:1 1 auto; }
+  .fleet-form-grid { grid-template-columns:minmax(0,1fr); }
+  .fleet-device { padding:12px 8px; }
+  .fleet-device-status { font-size:9px; }
+  .fleet-status-row { gap:6px; }
+  .fleet-status-row .status-pill { font-size:9px; }
+  .fleet-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
+}

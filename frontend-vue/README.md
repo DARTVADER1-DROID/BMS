@@ -42,7 +42,7 @@ Set `BMS_API_ORIGIN=https://bms-c-api.onrender.com` and `BMS_PROXY_SHARED_SECRET
 
 The Node proxy preserves the path for fleet API routes, removes the leading /api prefix from legacy routes, and forwards session/CSRF cookies. Client-side routes fall back to the dashboard shell, while missing assets return HTTP 404. See [deployment and operations](../docs/DEPLOYMENT.md) for secret rotation, release checks and rollback.
 
-The previous `bms-dashboard-vue` Static Site is retained during migration as a fallback; do not remove it until browser acceptance on the new dashboard is complete.
+The previous `bms-dashboard-vue` Static Site remains deployed during migration, but its cross-origin cookie/CSRF path has not been validated as an authentication fallback. Do not route authenticated users there unless sign-in, registration, CSRF and logout/revocation tests pass on that path.
 
 ## Fleet management
 

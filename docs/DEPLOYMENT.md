@@ -6,7 +6,7 @@
 |---|---|---|
 | Vue dashboard | `bms-dashboard-app` (Node Web Service) | branch `main`, root `frontend-vue`, Node 22, same-origin API proxy, health check `/healthz` |
 | Native C API | `bms-c-api` (Docker Web Service) | deployment ref `rewrite/c-backend`, Docker context `backend-c`, Dockerfile `backend-c/Dockerfile` |
-| Dashboard rollback | `bms-dashboard-vue` (Static Site) | retained during migration; do not remove until the new dashboard has been manually exercised |
+| Legacy static dashboard | `bms-dashboard-vue` (Static Site) | retained during migration, but its cross-origin cookie/CSRF path is not a validated authentication fallback |
 
 The active dashboard is [https://bms-dashboard-app.onrender.com](https://bms-dashboard-app.onrender.com). The C API is [https://bms-c-api.onrender.com](https://bms-c-api.onrender.com). Both services run in Singapore. Keep the C API at one instance: fleet registry and authentication session state are process-local.
 

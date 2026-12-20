@@ -80,6 +80,15 @@ describe("API client integration contract", () => {
     }
   });
 
+  it("uses the explicit fleet prefix with a production API origin", async () => {
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse({ batteries: [], count: 0 }));
+    const client = createApiClient("https://bms-api.example.test", fetchMock as unknown as typeof fetch);
+
+    await client.fleetList();
+
+    expect(fetchMock.mock.calls[0][0]).toBe("https://bms-api.example.test/api/fleet/batteries");
+  });
+
   it("preserves zero when updating the cycle counter", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ message: "updated" }));
     const client = createApiClient("/api", fetchMock as unknown as typeof fetch);

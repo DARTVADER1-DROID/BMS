@@ -32,6 +32,36 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: npm run format:write
+
+      - name: Export formatted frontend sources
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          files=(
+            README.md
+            e2e/bms-dashboard.spec.ts
+            package.json
+            src/app/router.ts
+            src/features/dashboard/DashboardLayout.vue
+            src/features/dashboard/DashboardView.vue
+            src/features/dashboard/dashboard-store.ts
+            src/features/fleet/FleetView.vue
+            src/features/fleet/fleet-store.ts
+            src/features/fleet/fleet-types.ts
+            src/services/api/client.ts
+            src/services/api/contracts.ts
+            src/styles.css
+            tests/api-integration.test.ts
+            tests/dashboard-store.integration.test.ts
+            tests/fleet-types.test.ts
+            vite.config.ts
+          )
+          for file in "${files[@]}"; do
+            echo "FILE_B64_BEGIN:$file"
+            base64 -w0 "$file"
+            echo
+            echo "FILE_B64_END:$file"
+          done
       - name: Type-check
         run: npm run typecheck
       - name: Unit tests

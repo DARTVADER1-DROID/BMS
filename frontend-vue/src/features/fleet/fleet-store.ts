@@ -117,6 +117,10 @@ function stopPolling(): void {
   inFlight = null;
   state.loading = false;
   state.refreshing = false;
+  state.batteries = [];
+  state.selectedId = "";
+  state.lastUpdated = null;
+  state.error = "";
 }
 
 function selectBattery(id: string): void {

@@ -140,13 +140,39 @@ test("keeps the fleet interface usable on a narrow mobile viewport", async ({ pa
 
 test("sends commissioned controls and authenticated telemetry to the selected battery", async ({ page, request }) => {
   await signIn(page);
-  await page.getByRole("button", { name: /Register first battery/ }).click();
-  await page.getByLabel("Battery ID").fill("e2e-control-pack");
+  const initialSnapshot = page.waitForResponse((response) =>
+    response.url().endsWith("/api/fleet/batteries") && response.request().method() === "GET",
+  );
+  await page.getByRole("button", { name: "Refresh fleet" }).click();
+  await initialSnapshot;
+
+  const stalePack = page.getByRole("button", { name: /Control Test Pack/ });
+  if (await stalePack.count()) {
+    await stalePack.first().click();
+    const stopButton = page.getByRole("button", { name: "Stop", exact: true });
+    if (await stopButton.isEnabled()) {
+      const staleStop = page.waitForResponse((response) =>
+        response.url().endsWith("/e2e-control-pack/stop") && response.request().method() === "POST",
+      );
+      await stopButton.click();
+      await staleStop;
+    }
+    page.once("dialog", (dialog) => dialog.accept());
+    const staleRemoval = page.waitForResponse((response) =>
+      response.url().endsWith("/e2e-control-pack") && response.request().method() === "DELETE",
+    );
+    await page.getByRole("button", { name: "Unregister" }).click();
+    await staleRemoval;
+  }
+
+  const batteryId = "e2e-control-" + Date.now().toString(36);
+  await page.getByRole("button", { name: /Register battery/ }).first().click();
+  await page.getByLabel("Battery ID").fill(batteryId);
   await page.getByLabel("Display name").fill("Control Test Pack");
   await page.locator(".commission-check input").check();
   page.once("dialog", (dialog) => dialog.accept());
   const registration = page.waitForResponse((response) =>
-    response.url().includes("/api/fleet/batteries") && response.request().method() === "POST",
+    response.url().endsWith("/api/fleet/batteries") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Register battery", exact: true }).click();
   expect((await registration).status()).toBe(201);
@@ -154,7 +180,7 @@ test("sends commissioned controls and authenticated telemetry to the selected ba
   expect(token).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole("button", { name: "I've saved it" }).click();
 
-  const telemetry = await request.post("/api/fleet/batteries/e2e-control-pack/telemetry", {
+  const telemetry = await request.post("/api/fleet/batteries/" + batteryId + "/telemetry", {
     headers: { Authorization: "Bearer " + token },
     data: { voltage: 3.7, current: 0.1, temperature: 25, sequence: 1 },
   });
@@ -165,22 +191,22 @@ test("sends commissioned controls and authenticated telemetry to the selected ba
 
   page.once("dialog", (dialog) => dialog.accept());
   const charge = page.waitForResponse((response) =>
-    response.url().endsWith("/e2e-control-pack/charge") && response.request().method() === "POST",
+    response.url().endsWith("/" + batteryId + "/charge") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Start charging" }).click();
   expect((await charge).status()).toBe(200);
-  await expect(page.getByText("charging", { exact: true })).toBeVisible();
+  await expect(page.locator(".fleet-meta dd")).toHaveText("charging");
 
   const stop = page.waitForResponse((response) =>
-    response.url().endsWith("/e2e-control-pack/stop") && response.request().method() === "POST",
+    response.url().endsWith("/" + batteryId + "/stop") && response.request().method() === "POST",
   );
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   expect((await stop).status()).toBe(200);
-  await expect(page.getByText("idle", { exact: true })).toBeVisible();
+  await expect(page.locator(".fleet-meta dd")).toHaveText("idle");
 
   page.once("dialog", (dialog) => dialog.accept());
   const removal = page.waitForResponse((response) =>
-    response.url().endsWith("/e2e-control-pack") && response.request().method() === "DELETE",
+    response.url().endsWith("/" + batteryId) && response.request().method() === "DELETE",
   );
   await page.getByRole("button", { name: "Unregister" }).click();
   expect((await removal).status()).toBe(200);

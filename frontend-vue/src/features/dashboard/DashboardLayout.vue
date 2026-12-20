@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from "vue";
+import { onUnmounted, watch } from "vue";\nimport { useRoute } from "vue-router";
 import { RouterLink } from "vue-router";
 import { useDashboardStore } from "./dashboard-store";
 import { useSession } from "../../services/auth/session";
@@ -17,7 +17,7 @@ async function logout(): Promise<void> { await session.signOut(); }
         <span><strong>BATTERY SYSTEM</strong><small>MANAGEMENT CONSOLE</small></span>
       </RouterLink>
       <nav class="main-nav" aria-label="Main navigation">
-        <RouterLink to="/dashboard">Overview</RouterLink>\n        <RouterLink to="/fleet">Fleet</RouterLink>
+        <RouterLink to="/fleet">Fleet</RouterLink>\n        <RouterLink to="/dashboard">Single battery</RouterLink>
         <RouterLink to="/diagnostics">Diagnostics</RouterLink>
         <RouterLink to="/cycles">Cycle counter</RouterLink>
       </nav>

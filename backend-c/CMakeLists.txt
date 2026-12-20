@@ -22,7 +22,7 @@ add_library(
 )
 
 target_include_directories(bms_core PUBLIC include)
-target_link_libraries(bms_core PUBLIC Threads::Threads m)
+target_link_libraries(bms_core PUBLIC Threads::Threads OpenSSL::Crypto m)
 target_compile_options(
     bms_core PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow

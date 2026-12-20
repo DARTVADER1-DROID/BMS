@@ -144,8 +144,7 @@ async function removeBattery(id: string): Promise<void> {
     await refresh();
     if (state.batteries.some((battery) => battery.id === id)) await refresh();
   } catch (error) {
-    state.error = friendlyError(error);
-    throw error;
+    throw new Error(friendlyError(error));
   } finally {
     state.actionBusy = "";
   }
@@ -163,8 +162,7 @@ async function runControl(id: string, action: FleetAction): Promise<void> {
     await api.fleetControl(id, action);
     await refresh();
   } catch (error) {
-    state.error = friendlyError(error);
-    throw error;
+    throw new Error(friendlyError(error));
   } finally {
     state.actionBusy = "";
   }

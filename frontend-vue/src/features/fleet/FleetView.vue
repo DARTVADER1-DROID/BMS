@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useFleetStore } from "./fleet-store";
-import { createDeviceToken, isValidFleetId, isValidFleetName } from "./fleet-types";
+import { createDeviceToken, isValidFleetId, isValidFleetName, validateFleetConfiguration } from "./fleet-types";
 import type { FleetRegistration } from "./fleet-types";
 
 const fleet = useFleetStore();
@@ -163,7 +163,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
       <p class="muted">Monitor and operate registered battery packs independently.</p>
     </div>
     <div class="fleet-heading-actions">
-      <span class="status-pill"><i></i>{{ state.batteries.length }} / 32 registered</span>
+      <span class="status-pill"><i></i>{{ state.batteries.length }} registered</span>
       <button class="button button-secondary" type="button" :disabled="state.refreshing" @click="fleet.refresh">
         {{ state.refreshing ? "Refreshing…" : "Refresh fleet" }}
       </button>
@@ -203,7 +203,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         <label>Temperature maximum (°C)<input v-model="temperatureMax" type="number" step="any" required></label>
         <label>SOC voltage minimum (V)<input v-model="socVoltageMin" type="number" step="any" required></label>
         <label>SOC voltage maximum (V)<input v-model="socVoltageMax" type="number" step="any" required></label>
-        <label>Rated useful life (cycles)<input v-model="ratedUsefulLife" type="number" min="0" max="1000000000" step="1" required></label>
+        <label>Rated useful life (cycles)<input v-model="ratedUsefulLife" type="number" min="0" max="9007199254740991" step="1" required></label>
       </div>
       <label class="commission-check">
         <input v-model="controlEnabled" type="checkbox">

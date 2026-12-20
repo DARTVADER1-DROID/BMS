@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";\nimport { onBeforeRouteLeave } from "vue-router";
 import { useFleetStore } from "./fleet-store";
 import { createDeviceToken, isValidFleetId, isValidFleetName, validateFleetConfiguration } from "./fleet-types";
 import type { FleetRegistration } from "./fleet-types";
@@ -8,7 +8,7 @@ const fleet = useFleetStore();
 const state = fleet.state;
 const selected = fleet.selected;
 const showForm = ref(false);
-const generatedToken = ref("");
+const generatedToken = ref("");\nconst tokenAcknowledged = ref(false);
 const copied = ref(false);
 const formBusy = ref(false);
 const formError = ref("");
@@ -160,7 +160,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
       <button class="button button-secondary" type="button" :disabled="state.refreshing" @click="fleet.refresh">
         {{ state.refreshing ? "Refreshing…" : "Refresh fleet" }}
       </button>
-      <button class="button button-primary" type="button" @click="showForm = !showForm; formError = ''; generatedToken = ''">
+      <button class="button button-primary" type="button" @click="showForm = !showForm; formError = ''; generatedToken = ''" :disabled="Boolean(generatedToken)">
         {{ showForm ? "Close form" : "＋ Register battery" }}
       </button>
     </div>
@@ -173,7 +173,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
   <section v-if="showForm" class="panel fleet-register-panel">
     <div class="panel-heading">
       <div><p class="eyebrow">DEVICE PROVISIONING</p><h2>Register a battery</h2></div>
-      <button class="button button-quiet" type="button" @click="closeRegistration">Close</button>
+      <button class="button button-quiet" type="button" @click="closeRegistration" :disabled="Boolean(generatedToken)">Close</button>
     </div>
     <div v-if="generatedToken" class="token-reveal" role="status">
       <strong>Battery registered. Save this device token now.</strong>

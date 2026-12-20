@@ -16,7 +16,7 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   webServer: {
-    command: "npm run build && npm start",
+    command: "npm start",
     url: "http://127.0.0.1:4173/healthz",
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

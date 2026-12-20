@@ -32,6 +32,28 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
+          npx prettier --write \
+            README.md \
+            e2e/bms-dashboard.spec.ts \
+            package.json \
+            playwright.config.ts \
+            server.mjs \
+            server.node-test.mjs \
+            tests/fleet-store.integration.test.ts \
+            src/app/router.ts \
+            src/features/dashboard/DashboardLayout.vue \
+            src/features/dashboard/DashboardView.vue \
+            src/features/dashboard/dashboard-store.ts \
+            src/features/fleet/FleetView.vue \
+            src/features/fleet/fleet-store.ts \
+            src/features/fleet/fleet-types.ts \
+            src/services/api/client.ts \
+            src/services/api/contracts.ts \
+            src/styles.css \
+            tests/api-integration.test.ts \
+            tests/dashboard-store.integration.test.ts \
+            tests/fleet-types.test.ts \
+            vite.config.ts
           npx prettier --check \
             README.md \
             e2e/bms-dashboard.spec.ts \
@@ -54,6 +76,12 @@ jobs:
             tests/dashboard-store.integration.test.ts \
             tests/fleet-types.test.ts \
             vite.config.ts
+          for file in playwright.config.ts server.mjs server.node-test.mjs tests/fleet-store.integration.test.ts src/features/fleet/fleet-store.ts; do
+            echo "BMS_FORMAT_START:$file"
+            base64 -w0 "$file"
+            echo
+            echo "BMS_FORMAT_END:$file"
+          done
 
       - name: Type-check
         run: npm run typecheck

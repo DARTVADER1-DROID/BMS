@@ -25,3 +25,40 @@ export interface LoginResponse {
   csrf_token: string;
 }
 export interface SessionResponse { username: string; }
+
+export interface FleetBatteryResponse {
+  id: string;
+  name: string;
+  state: string;
+  online: boolean;
+  safe: boolean;
+  control_enabled: boolean;
+  voltage: number;
+  current: number;
+  temperature: number;
+  last_seen: number;
+  cycle_count: number;
+}
+export interface FleetListResponse {
+  batteries: FleetBatteryResponse[];
+  count: number;
+}
+export interface FleetRegistrationRequest {
+  id: string;
+  name: string;
+  device_token: string;
+  voltage_min: number;
+  voltage_max: number;
+  current_min: number;
+  current_max: number;
+  temperature_min: number;
+  temperature_max: number;
+  soc_voltage_min: number;
+  soc_voltage_max: number;
+  rated_useful_life: number;
+  control_enabled: boolean;
+}
+export interface FleetMutationResponse {
+  error?: string;
+  message?: string;
+}

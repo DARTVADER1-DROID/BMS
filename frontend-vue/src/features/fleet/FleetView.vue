@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
+import { ApiError } from "../../services/api/client";
 import { useFleetStore } from "./fleet-store";
 import { createDeviceToken, isValidFleetId, isValidFleetName, validateFleetConfiguration } from "./fleet-types";
 import type { FleetRegistration } from "./fleet-types";
@@ -95,8 +96,9 @@ async function submitRegistration(): Promise<void> {
   generatedToken.value = "";
   tokenAcknowledged.value = false;
   copied.value = false;
+  let token = "";
   try {
-    const token = createDeviceToken();
+    token = createDeviceToken();
     const registration: FleetRegistration = {
       id: id.value.trim(),
       name: name.value.trim(),
@@ -122,7 +124,7 @@ async function submitRegistration(): Promise<void> {
     formError.value = "";
   } catch (error) {
     formError.value = error instanceof Error ? error.message : "Battery registration failed.";
-    if (token && !(error instanceof Error && "status" in error && typeof error.status === "number" && error.status < 500)) {
+    if (token && !(error instanceof ApiError && error.status < 500)) {
       generatedToken.value = token;
       tokenMessage.value = "Registration outcome is uncertain. Preserve this token before continuing.";
       tokenDescription.value = "The connection failed before a definitive response. Refresh the fleet: if this battery appears, provision this token. If it does not, retry registration. The backend cannot reveal this token again.";

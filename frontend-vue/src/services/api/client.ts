@@ -76,9 +76,9 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     fleetList: (signal?: AbortSignal) =>
       request<FleetListResponse>("/api/fleet/batteries", { signal }, true),
     fleetRegister: (battery: FleetRegistrationRequest) =>
-      request<FleetMutationResponse>("/fleet/batteries", {
+      request<FleetMutationResponse>("/api/fleet/batteries", {
         method: "POST", body: JSON.stringify(battery),
-      }),
+      }, true),
     fleetRemove: (id: string) =>
       request<FleetMutationResponse>(`/api/fleet/batteries/${encodeURIComponent(id)}`, { method: "DELETE" }, true),
     fleetControl: (id: string, action: "charge" | "discharge" | "stop") =>

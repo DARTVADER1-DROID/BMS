@@ -12,7 +12,9 @@
     "test:watch": "vitest",
     "format:check": "prettier --check .",
     "format:write": "prettier --write .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "start": "node server.mjs",
+    "test:server": "node --test server.node-test.mjs"
   },
   "dependencies": {
     "vue": "3.5.46",

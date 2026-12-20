@@ -33,6 +33,8 @@ static unsigned char password_digest[AUTH_PASSWORD_HASH_BYTES];
 static unsigned char session_secret[64];
 static size_t session_secret_length;
 static bool auth_ready;
+static char trusted_proxy_secret[129];
+static size_t trusted_proxy_secret_length;
 
 #define AUTH_RATE_BUCKETS 64
 #define AUTH_RATE_WINDOW_SECONDS 900
@@ -79,33 +81,58 @@ typedef struct {
 static LoginRateBucket login_buckets[AUTH_RATE_BUCKETS];
 static pthread_mutex_t login_rate_lock = PTHREAD_MUTEX_INITIALIZER;
 
+static bool trusted_proxy_client_address(
+    struct MHD_Connection *connection,
+    char output[INET6_ADDRSTRLEN]
+)
+{
+    const char *provided_secret;
+    const char *client_ip;
+    size_t provided_length;
+    struct in_addr ipv4;
+    struct in6_addr ipv6;
+
+    if (trusted_proxy_secret_length == 0) return false;
+    provided_secret = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "X-BMS-Proxy-Token");
+    client_ip = MHD_lookup_connection_value(connection, MHD_HEADER_KIND, "X-BMS-Client-IP");
+    if (provided_secret == NULL || client_ip == NULL) return false;
+
+    provided_length = strlen(provided_secret);
+    if (provided_length != trusted_proxy_secret_length ||
+        CRYPTO_memcmp(provided_secret, trusted_proxy_secret, trusted_proxy_secret_length) != 0 ||
+        strlen(client_ip) >= INET6_ADDRSTRLEN) {
+        return false;
+    }
+
+    if (inet_pton(AF_INET, client_ip, &ipv4) == 1)
+        return inet_ntop(AF_INET, &ipv4, output, INET6_ADDRSTRLEN) != NULL;
+    if (inet_pton(AF_INET6, client_ip, &ipv6) == 1)
+        return inet_ntop(AF_INET6, &ipv6, output, INET6_ADDRSTRLEN) != NULL;
+    return false;
+}
+
 static bool client_address(
     struct MHD_Connection *connection,
     char output[INET6_ADDRSTRLEN]
 )
 {
-    const union MHD_ConnectionInfo *info = MHD_get_connection_info(
-        connection,
-        MHD_CONNECTION_INFO_CLIENT_ADDRESS
-    );
+    const union MHD_ConnectionInfo *info;
     const struct sockaddr *address;
 
-    if (info == NULL || info->client_addr == NULL) {
-        return false;
-    }
+    if (trusted_proxy_client_address(connection, output)) return true;
 
+    info = MHD_get_connection_info(connection, MHD_CONNECTION_INFO_CLIENT_ADDRESS);
+    if (info == NULL || info->client_addr == NULL) return false;
     address = info->client_addr;
 
     if (address->sa_family == AF_INET) {
         const struct sockaddr_in *ipv4 = (const struct sockaddr_in *)address;
         return inet_ntop(AF_INET, &ipv4->sin_addr, output, INET6_ADDRSTRLEN) != NULL;
     }
-
     if (address->sa_family == AF_INET6) {
         const struct sockaddr_in6 *ipv6 = (const struct sockaddr_in6 *)address;
         return inet_ntop(AF_INET6, &ipv6->sin6_addr, output, INET6_ADDRSTRLEN) != NULL;
     }
-
     return false;
 }
 
@@ -287,6 +314,8 @@ bool auth_init(const char *username, const char *password, const char *secret)
         || derived_secret_length != SHA256_DIGEST_LENGTH) {
         OPENSSL_cleanse(boot_nonce, sizeof(boot_nonce));
         OPENSSL_cleanse(session_secret, sizeof(session_secret));
+    OPENSSL_cleanse(trusted_proxy_secret, sizeof(trusted_proxy_secret));
+    trusted_proxy_secret_length = 0;
         return false;
     }
 
@@ -295,6 +324,22 @@ bool auth_init(const char *username, const char *password, const char *secret)
     session_secret_length = derived_secret_length;
     auth_ready = true;
 
+    return true;
+}
+
+bool auth_set_trusted_proxy_secret(const char *secret)
+{
+    size_t length;
+    if (secret == NULL || secret[0] == '\0') {
+        OPENSSL_cleanse(trusted_proxy_secret, sizeof(trusted_proxy_secret));
+        trusted_proxy_secret_length = 0;
+        return true;
+    }
+    length = strlen(secret);
+    if (length < 32 || length > 128) return false;
+    OPENSSL_cleanse(trusted_proxy_secret, sizeof(trusted_proxy_secret));
+    memcpy(trusted_proxy_secret, secret, length);
+    trusted_proxy_secret_length = length;
     return true;
 }
 
@@ -621,6 +666,8 @@ void auth_clear_secrets(void)
     OPENSSL_cleanse(password_salt, sizeof(password_salt));
     OPENSSL_cleanse(password_digest, sizeof(password_digest));
     OPENSSL_cleanse(session_secret, sizeof(session_secret));
+    OPENSSL_cleanse(trusted_proxy_secret, sizeof(trusted_proxy_secret));
+    trusted_proxy_secret_length = 0;
     OPENSSL_cleanse(login_buckets, sizeof(login_buckets));
     pthread_mutex_lock(&revoked_sessions_lock);
     OPENSSL_cleanse(revoked_sessions, sizeof(revoked_sessions));

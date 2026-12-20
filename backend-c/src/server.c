@@ -299,6 +299,12 @@ int main(void)
         return 1;
     }
 
+    if (!auth_set_trusted_proxy_secret(getenv("BMS_PROXY_SHARED_SECRET"))) {
+        fprintf(stderr, "BMS_PROXY_SHARED_SECRET must contain 32 to 128 characters.\n");
+        auth_clear_secrets();
+        return 1;
+    }
+
     bms_init(&g_bms);
     if (fleet_init(&g_fleet) != FLEET_OK) { bms_destroy(&g_bms); return 1; }
     server_context.bms = &g_bms;

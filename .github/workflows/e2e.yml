@@ -26,7 +26,8 @@ jobs:
       BMS_AUTH_PASSWORD: ci_test_password_123
       BMS_SESSION_SECRET: ci_test_session_secret_12345678901234567890
       BMS_DEVICE_TOKEN: ci_test_device_token
-      VITE_API_PROXY_TARGET: http://127.0.0.1:18080
+      BMS_API_ORIGIN: http://127.0.0.1:18080
+      BMS_PROXY_SHARED_SECRET: ci_test_proxy_secret_0123456789abcdef0123456789abcdef
     steps:
       - uses: actions/checkout@v4
 

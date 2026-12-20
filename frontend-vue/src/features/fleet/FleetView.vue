@@ -10,6 +10,8 @@ const state = fleet.state;
 const selected = fleet.selected;
 const showForm = ref(false);
 const generatedToken = ref("");
+const tokenMessage = ref("Battery registered. Save this device token now.");
+const tokenDescription = ref("This secret is shown only once and is not stored in browser storage. Provision it securely to the matching device.");
 const tokenAcknowledged = ref(false);
 const copied = ref(false);
 const formBusy = ref(false);
@@ -39,8 +41,20 @@ const canStop = computed(() => Boolean(
 ));
 const selectedBusy = computed(() => state.actionBusy !== "");
 
-onMounted(fleet.startPolling);
-onUnmounted(fleet.stopPolling);
+function guardPageUnload(event: BeforeUnloadEvent): void {
+  if (formBusy.value || generatedToken.value) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+}
+onMounted(() => {
+  fleet.startPolling();
+  window.addEventListener("beforeunload", guardPageUnload);
+});
+onUnmounted(() => {
+  fleet.stopPolling();
+  window.removeEventListener("beforeunload", guardPageUnload);
+});
 onBeforeRouteLeave(() => {
   if (formBusy.value || (generatedToken.value && !tokenAcknowledged.value)) {
     formError.value = "Finish registration and save the one-time device token before leaving this page.";
@@ -100,12 +114,19 @@ async function submitRegistration(): Promise<void> {
     };
     await fleet.registerBattery(registration);
     generatedToken.value = token;
+    tokenMessage.value = "Battery registered. Save this device token now.";
+    tokenDescription.value = "This secret is shown only once and is not stored in browser storage. Provision it securely to the matching device.";
     id.value = "";
     name.value = "";
     controlEnabled.value = false;
     formError.value = "";
   } catch (error) {
     formError.value = error instanceof Error ? error.message : "Battery registration failed.";
+    if (token && !(error instanceof Error && "status" in error && typeof error.status === "number" && error.status < 500)) {
+      generatedToken.value = token;
+      tokenMessage.value = "Registration outcome is uncertain. Preserve this token before continuing.";
+      tokenDescription.value = "The connection failed before a definitive response. Refresh the fleet: if this battery appears, provision this token. If it does not, retry registration. The backend cannot reveal this token again.";
+    }
   } finally {
     formBusy.value = false;
   }
@@ -187,8 +208,9 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
       <button class="button button-quiet" type="button" @click="closeRegistration" :disabled="Boolean(generatedToken)">Close</button>
     </div>
     <div v-if="generatedToken" class="token-reveal" role="status">
-      <strong>Battery registered. Save this device token now.</strong>
-      <p>This secret is shown only once and is not stored in browser storage. Provision it securely to the matching device.</p>
+      <strong>{{ tokenMessage }}</strong>
+      <p>{{ tokenDescription }}</p>
+      <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
       <code>{{ generatedToken }}</code>
       <div class="token-actions">
         <button class="button button-secondary" type="button" @click="copyToken">{{ copied ? "Copied" : "Copy token" }}</button>

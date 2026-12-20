@@ -131,7 +131,8 @@ async function registerBattery(input: FleetRegistration): Promise<void> {
     if (!state.batteries.some((battery) => battery.id === input.id)) await refresh();
     state.selectedId = input.id;
   } catch (error) {
-    throw new Error(friendlyError(error));
+    if (error instanceof ApiError) throw new ApiError(friendlyError(error), error.status);
+    throw error;
   }
 }
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";\nimport { onBeforeRouteLeave } from "vue-router";
+import { computed, onMounted, onUnmounted, ref } from "vue";
+import { onBeforeRouteLeave } from "vue-router";
 import { useFleetStore } from "./fleet-store";
 import { createDeviceToken, isValidFleetId, isValidFleetName, validateFleetConfiguration } from "./fleet-types";
 import type { FleetRegistration } from "./fleet-types";
@@ -8,7 +9,8 @@ const fleet = useFleetStore();
 const state = fleet.state;
 const selected = fleet.selected;
 const showForm = ref(false);
-const generatedToken = ref("");\nconst tokenAcknowledged = ref(false);
+const generatedToken = ref("");
+const tokenAcknowledged = ref(false);
 const copied = ref(false);
 const formBusy = ref(false);
 const formError = ref("");
@@ -39,6 +41,13 @@ const selectedBusy = computed(() => state.actionBusy !== "");
 
 onMounted(fleet.startPolling);
 onUnmounted(fleet.stopPolling);
+onBeforeRouteLeave(() => {
+  if (formBusy.value || (generatedToken.value && !tokenAcknowledged.value)) {
+    formError.value = "Finish registration and save the one-time device token before leaving this page.";
+    return false;
+  }
+  return true;
+});
 
 function numberValue(value: string): number {
   return Number(value);
@@ -70,6 +79,7 @@ async function submitRegistration(): Promise<void> {
   if (controlEnabled.value && !window.confirm("Confirm that contactors, wiring and independent hardware safety interlocks have been commissioned for this battery.")) return;
   formBusy.value = true;
   generatedToken.value = "";
+  tokenAcknowledged.value = false;
   copied.value = false;
   try {
     const token = createDeviceToken();
@@ -115,6 +125,7 @@ async function copyToken(): Promise<void> {
 }
 
 function closeRegistration(): void {
+  tokenAcknowledged.value = true;
   showForm.value = false;
   generatedToken.value = "";
   formError.value = "";
@@ -209,7 +220,13 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
   </section>
 
   <section v-if="state.loading" class="panel fleet-empty" aria-live="polite">Loading fleet snapshot…</section>
-  <section v-else-if="state.error && state.batteries.length === 0" class="panel fleet-empty">\n    <p class="eyebrow">FLEET UNAVAILABLE</p>\n    <h2>Unable to load fleet data</h2>\n    <p class="muted">The fleet endpoint did not return a valid snapshot. Check the connection and retry.</p>\n    <button class="button button-secondary" type="button" @click="fleet.refresh">Retry</button>\n  </section>\n  <section v-else-if="state.error && state.batteries.length === 0" class="panel fleet-empty">
+  <section v-else-if="state.error && state.batteries.length === 0" class="panel fleet-empty">
+    <p class="eyebrow">FLEET UNAVAILABLE</p>
+    <h2>Unable to load fleet data</h2>
+    <p class="muted">The fleet endpoint did not return a valid snapshot. Check the connection and retry.</p>
+    <button class="button button-secondary" type="button" @click="fleet.refresh">Retry</button>
+  </section>
+  <section v-else-if="state.error && state.batteries.length === 0" class="panel fleet-empty">
     <p class="eyebrow">FLEET UNAVAILABLE</p>
     <h2>Unable to load fleet data</h2>
     <p class="muted">The fleet endpoint did not return a valid snapshot. Check the connection and retry.</p>

@@ -10,7 +10,7 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Battery overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fleet management" })).toBeVisible();
 }
 
 test.beforeEach(async ({ request }) => {
@@ -91,4 +91,32 @@ test("logout revokes the old session cookie and returns to the login screen", as
     },
   });
   expect(replay.status(), "a copied session must be rejected after logout").toBe(401);
+});
+
+test("registers and removes a fleet battery without persisting its one-time token", async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByText("Your fleet is empty")).toBeVisible();
+  await page.getByRole("button", { name: /Register first battery/ }).click();
+  await page.getByLabel("Battery ID").fill("e2e-pack-01");
+  await page.getByLabel("Display name").fill("E2E Test Pack");
+  const registration = page.waitForResponse((response) =>
+    response.url().includes("/api/fleet/batteries") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Register battery", exact: true }).click();
+  const response = await registration;
+  expect(response.status()).toBe(201);
+  await expect(page.getByText("Battery registered. Save this device token now.")).toBeVisible();
+  const token = await page.locator(".token-reveal code").textContent();
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  await page.getByRole("button", { name: "I've saved it" }).click();
+  await expect(page.getByRole("button", { name: /E2E Test Pack/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start charging" })).toBeDisabled();
+  page.once("dialog", (dialog) => dialog.accept());
+  const removal = page.waitForResponse((item) =>
+    item.url().includes("/api/fleet/batteries/e2e-pack-01") && item.request().method() === "DELETE",
+  );
+  await page.getByRole("button", { name: "Unregister" }).click();
+  const removed = await removal;
+  expect(removed.status()).toBe(200);
+  await expect(page.getByText("Your fleet is empty")).toBeVisible();
 });

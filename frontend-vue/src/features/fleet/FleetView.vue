@@ -46,26 +46,19 @@ function numberValue(value: string): number {
   return Number(value);
 }
 function validateForm(): string {
-  const minMax = [
-    [voltageMin.value, voltageMax.value, "Voltage"],
-    [currentMin.value, currentMax.value, "Current"],
-    [temperatureMin.value, temperatureMax.value, "Temperature"],
-    [socVoltageMin.value, socVoltageMax.value, "SOC voltage"],
-  ] as const;
   if (!isValidFleetId(id.value.trim())) return "ID must be 1–36 characters using letters, numbers, dot, dash or underscore.";
   if (!isValidFleetName(name.value.trim())) return "Name must be 1–63 printable ASCII characters.";
-  for (const [minimum, maximum, label] of minMax) {
-    const low = numberValue(minimum);
-    const high = numberValue(maximum);
-    if (!Number.isFinite(low) || !Number.isFinite(high) || low >= high) {
-      return label + " minimum must be a finite number smaller than its maximum.";
-    }
-  }
-  const life = numberValue(ratedUsefulLife.value);
-  if (!Number.isFinite(life) || life < 0 || life > 1000000000) {
-    return "Rated useful life must be between 0 and 1,000,000,000 cycles.";
-  }
-  return "";
+  return validateFleetConfiguration({
+    voltage_min: numberValue(voltageMin.value),
+    voltage_max: numberValue(voltageMax.value),
+    current_min: numberValue(currentMin.value),
+    current_max: numberValue(currentMax.value),
+    temperature_min: numberValue(temperatureMin.value),
+    temperature_max: numberValue(temperatureMax.value),
+    soc_voltage_min: numberValue(socVoltageMin.value),
+    soc_voltage_max: numberValue(socVoltageMax.value),
+    rated_useful_life: numberValue(ratedUsefulLife.value),
+  });
 }
 
 async function submitRegistration(): Promise<void> {

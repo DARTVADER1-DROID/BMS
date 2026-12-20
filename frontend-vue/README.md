@@ -13,7 +13,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Vite proxies `/api/*` to `VITE_API_PROXY_TARGET` for local development, preserving `/api/fleet/*` and stripping `/api` for legacy single-battery routes. In production the Node server provides the same routing on the dashboard's own origin.
+Vite proxies `/api/*` to `VITE_API_PROXY_TARGET` for local development, preserving `/api/fleet/*` and stripping `/api` for legacy single-battery routes. In production, the Node server provides the same routing on the dashboard's own origin.
 
 ## Quality checks
 
@@ -40,7 +40,7 @@ The active Render dashboard is [bms-dashboard-app](https://bms-dashboard-app.onr
 
 Set `BMS_API_ORIGIN=https://bms-c-api.onrender.com` and `BMS_PROXY_SHARED_SECRET` in Render. The same shared secret must be configured on the C API. Never put it in source control or expose it in logs. Leave `VITE_API_BASE_URL` unset for the active dashboard; browser API calls must remain same-origin.
 
-The Node proxy preserves `/api/fleet/*), strips `/api` for legacy routes, and forwards session/CSRF cookies. Client-side routes fall back to `index.html`, while missing assets return 404. See [deployment and operations](../docs/DEPLOYMENT.md) for secret rotation, release checks and rollback.
+The Node proxy preserves the path for fleet API routes, removes the leading /api prefix from legacy routes, and forwards session/CSRF cookies. Client-side routes fall back to the dashboard shell, while missing assets return HTTP 404. See [deployment and operations](../docs/DEPLOYMENT.md) for secret rotation, release checks and rollback.
 
 The previous `bms-dashboard-vue` Static Site is retained during migration as a fallback; do not remove it until browser acceptance on the new dashboard is complete.
 

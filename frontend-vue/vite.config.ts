@@ -16,6 +16,6 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    build: { target: "es2020", sourcemap: true, chunkSizeWarningLimit: 500 },
+    build: { target: "es2020", sourcemap: false, chunkSizeWarningLimit: 500 },
   };
 });

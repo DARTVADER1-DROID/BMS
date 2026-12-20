@@ -64,8 +64,9 @@ async function refresh(): Promise<void> {
             ids.has(battery.id) || typeof battery.state !== "string" ||
             typeof battery.online !== "boolean" || typeof battery.safe !== "boolean" ||
             typeof battery.control_enabled !== "boolean" ||
+            !["idle", "charging", "discharging"].includes(battery.state) ||
             ![battery.voltage, battery.current, battery.temperature, battery.last_seen, battery.cycle_count]
-              .every(Number.isFinite)) {
+              .every(Number.isFinite) || battery.last_seen < 0 || battery.cycle_count < 0) {
           throw new Error("The backend returned malformed battery data.");
         }
         ids.add(battery.id);

@@ -46,3 +46,22 @@ The previous standalone HTML dashboards remain in `frontend/` for rollback. Do n
 The app uses the existing endpoints: `/health`, `/auth/login`, `/auth/me`, `/auth/logout`, `/data`, `/state`, `/hardware_connection`, `/s_o_c`, `/s_o_h`, `/r_u_l`, `/charge`, `/discharge`, `/stop` and `/cycles?count=N`.
 
 The backend exposes a cycle-count write endpoint but no read endpoint. The cycle screen therefore labels the displayed number as the last value submitted in the current browser session, not as a persisted server value.
+
+
+## Fleet management
+
+The default authenticated landing page is the fleet dashboard. It uses the C backend fleet API:
+
+- `GET /api/fleet/batteries` for one bounded fleet snapshot every five seconds.
+- `POST /api/fleet/batteries` to register a battery.
+- `GET /api/fleet/batteries/{id}` is available in the API; the current dashboard uses the list snapshot for selection.
+- `DELETE /api/fleet/batteries/{id}` to unregister a battery.
+- `POST /api/fleet/batteries/{id}/charge|discharge|stop` for per-device control.
+
+Fleet mutations use the existing authenticated session and CSRF cookie/header. The device bearer token is generated with Web Crypto, shown once after registration, and never written to local storage, cookies, logs, or telemetry requests. Provision it securely to the matching battery.
+
+Charge and discharge are offered only for a selected battery that is online, safe, commissioned, and idle. The backend remains authoritative and revalidates every operation against its BMS state machine and safety interlocks. Stop remains available for a commissioned battery outside the idle state.
+
+The fleet registry is in-memory and has a default capacity of 32. It is cleared when the C backend restarts. The frontend does not persist a copy of the fleet or device credentials.
+
+The fleet route is lazy-loaded. While it is active, the legacy single-battery polling loop is stopped. Fleet polling is sequential (no overlapping requests), bounded to one snapshot, and stopped/aborted when the route is left. The single-battery dashboard defaults to a five-second refresh interval.

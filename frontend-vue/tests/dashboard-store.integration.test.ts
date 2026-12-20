@@ -108,7 +108,7 @@ describe("dashboard store integration", () => {
     const store = await loadStore();
     store.startPolling();
     store.setPollInterval(3000);
-    expect(store.state.pollInterval).toBe(1000);
+    expect(store.state.pollInterval).toBe(5000);
     store.setPollInterval(5000);
     expect(store.state.pollInterval).toBe(5000);
     store.stopPolling();

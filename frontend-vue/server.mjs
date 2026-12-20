@@ -9,8 +9,14 @@ const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MAX_REQUEST_BYTES = 8192;
 const UPSTREAM_TIMEOUT_MS = 15000;
 const HOP_BY_HOP_HEADERS = new Set([
-  'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
-  'te', 'trailer', 'transfer-encoding', 'upgrade',
+  'connection',
+  'keep-alive',
+  'proxy-authenticate',
+  'proxy-authorization',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
 ]);
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -61,8 +67,7 @@ function resolveApiOrigin(rawOrigin, production) {
     throw new Error('BMS_API_ORIGIN must be an absolute URL.');
   }
   const localHttp =
-    origin.protocol === 'http:' &&
-    ['127.0.0.1', 'localhost', '::1'].includes(origin.hostname);
+    origin.protocol === 'http:' && ['127.0.0.1', 'localhost', '::1'].includes(origin.hostname);
   if (
     (origin.protocol !== 'https:' && !(localHttp && !production)) ||
     origin.username ||
@@ -115,7 +120,14 @@ function proxyRequest(request, response, requestUrl, apiOrigin, proxySecret) {
   const isFleetRoute = requestUrl.pathname.startsWith('/api/fleet/');
   const apiPath = isFleetRoute ? requestUrl.pathname : requestUrl.pathname.slice(4) || '/';
   const headers = {};
-  for (const name of ['accept', 'authorization', 'content-type', 'cookie', 'user-agent', 'x-csrf-token']) {
+  for (const name of [
+    'accept',
+    'authorization',
+    'content-type',
+    'cookie',
+    'user-agent',
+    'x-csrf-token',
+  ]) {
     const value = request.headers[name];
     if (typeof value === 'string') headers[name] = value;
   }

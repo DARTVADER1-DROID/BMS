@@ -10,7 +10,10 @@ const api = vi.hoisted(() => ({
 vi.mock('../src/services/api/client', () => ({
   api,
   ApiError: class ApiError extends Error {
-    constructor(message: string, public readonly status: number) {
+    constructor(
+      message: string,
+      public readonly status: number,
+    ) {
       super(message);
       this.name = 'ApiError';
     }
@@ -68,12 +71,14 @@ describe('fleet store authoritative refresh', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('aborts an old poll and ignores its stale response after registration', async () => {
-    let releaseStale;
-    let oldSignal;
-    api.fleetList.mockImplementationOnce((signal) => {
-      oldSignal = signal;
+    const staleRequest: {
+      signal?: AbortSignal;
+      resolve?: (snapshot: { batteries: typeof battery[]; count: number }) => void;
+    } = {};
+    api.fleetList.mockImplementationOnce((signal: AbortSignal) => {
+      staleRequest.signal = signal;
       return new Promise((resolve) => {
-        releaseStale = resolve;
+        staleRequest.resolve = resolve;
       });
     });
 
@@ -84,11 +89,11 @@ describe('fleet store authoritative refresh', () => {
     api.fleetList.mockResolvedValueOnce({ batteries: [battery], count: 1 });
     await store.registerBattery(registration);
 
-    expect(oldSignal.aborted).toBe(true);
+    expect(staleRequest.signal?.aborted).toBe(true);
     expect(store.state.batteries.map((item) => item.id)).toEqual(['pack-new']);
     expect(store.state.selectedId).toBe('pack-new');
 
-    releaseStale({ batteries: [], count: 0 });
+    staleRequest.resolve?.({ batteries: [], count: 0 });
     await Promise.resolve();
     await Promise.resolve();
     expect(store.state.batteries.map((item) => item.id)).toEqual(['pack-new']);

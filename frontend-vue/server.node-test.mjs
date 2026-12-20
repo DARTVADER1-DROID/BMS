@@ -126,7 +126,8 @@ test('rejects unsafe production proxy configuration', () => {
     /HTTPS origin/,
   );
   assert.throws(
-    () => createDashboardServer({ distDir, apiOrigin: 'https://api.example.test', production: true }),
+    () =>
+      createDashboardServer({ distDir, apiOrigin: 'https://api.example.test', production: true }),
     /BMS_PROXY_SHARED_SECRET/,
   );
   fs.rmSync(distDir, { recursive: true, force: true });

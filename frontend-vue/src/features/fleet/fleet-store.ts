@@ -200,7 +200,8 @@ async function runControl(id: string, action: FleetAction): Promise<void> {
       action === 'charge' ? 'charging' : action === 'discharge' ? 'discharging' : 'idle';
     await refresh(true);
     if (state.batteries.find((item) => item.id === id)?.state !== expectedState) {
-      state.error = 'The command was accepted, but the latest fleet snapshot has not reflected it yet.';
+      state.error =
+        'The command was accepted, but the latest fleet snapshot has not reflected it yet.';
     }
   } catch (error) {
     throw new Error(friendlyError(error));

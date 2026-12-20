@@ -47,7 +47,6 @@ The app uses the existing endpoints: `/health`, `/auth/login`, `/auth/me`, `/aut
 
 The backend exposes a cycle-count write endpoint but no read endpoint. The cycle screen therefore labels the displayed number as the last value submitted in the current browser session, not as a persisted server value.
 
-
 ## Fleet management
 
 The default authenticated landing page is the fleet dashboard. It uses the C backend fleet API:

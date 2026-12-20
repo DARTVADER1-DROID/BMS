@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { onUnmounted, watch } from "vue";
-import { useRoute, RouterLink } from "vue-router";
-import { useDashboardStore } from "./dashboard-store";
-import { useSession } from "../../services/auth/session";
+import { onUnmounted, watch } from 'vue';
+import { useRoute, RouterLink } from 'vue-router';
+import { useDashboardStore } from './dashboard-store';
+import { useSession } from '../../services/auth/session';
 const dashboard = useDashboardStore();
 const session = useSession();
 const route = useRoute();
-watch(() => route.name, (name) => {
-  if (name === "dashboard" || name === "diagnostics" || name === "cycles") dashboard.startPolling();
-  else dashboard.stopPolling();
-}, { immediate: true });
+watch(
+  () => route.name,
+  (name) => {
+    if (name === 'dashboard' || name === 'diagnostics' || name === 'cycles')
+      dashboard.startPolling();
+    else dashboard.stopPolling();
+  },
+  { immediate: true },
+);
 onUnmounted(dashboard.stopPolling);
-async function logout(): Promise<void> { await session.signOut(); }
+async function logout(): Promise<void> {
+  await session.signOut();
+}
 </script>
 <template>
   <div class="app-shell">

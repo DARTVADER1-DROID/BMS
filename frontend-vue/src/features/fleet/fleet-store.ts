@@ -44,17 +44,23 @@ function friendlyError(error: unknown): string {
   return messages[error.message] || error.message;
 }
 
-async function refresh(): Promise<void> {
-  if (inFlight) return inFlight;
-  controller = new AbortController();
-  const currentController = controller;
+async function refresh(force = false): Promise<void> {
+  if (inFlight && !force) return inFlight;
+  if (force) {
+    controller?.abort();
+    controller = null;
+    inFlight = null;
+    requestGeneration++;
+  }
+  const currentController = new AbortController();
+  controller = currentController;
   const generation = ++requestGeneration;
   state.refreshing = true;
   state.loading = state.batteries.length === 0;
-  inFlight = (async () => {
+  const refreshTask = (async () => {
     try {
       const response = await api.fleetList(currentController.signal);
-      if (currentController.signal.aborted) return;
+      if (currentController.signal.aborted || generation !== requestGeneration) return;
       if (
         !Array.isArray(response.batteries) ||
         response.batteries.length > 32 ||
@@ -93,7 +99,10 @@ async function refresh(): Promise<void> {
       state.error = '';
       state.lastUpdated = new Date();
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+      if (
+        generation === requestGeneration &&
+        !(error instanceof DOMException && error.name === 'AbortError')
+      ) {
         state.error = friendlyError(error);
       }
     } finally {
@@ -105,7 +114,8 @@ async function refresh(): Promise<void> {
       }
     }
   })();
-  return inFlight;
+  inFlight = refreshTask;
+  return refreshTask;
 }
 
 async function poll(generation: number): Promise<void> {
@@ -155,8 +165,7 @@ async function registerBattery(input: FleetRegistration): Promise<void> {
   if (configurationError) throw new Error(configurationError);
   try {
     await api.fleetRegister(input);
-    await refresh();
-    if (!state.batteries.some((battery) => battery.id === input.id)) await refresh();
+    await refresh(true);
     state.selectedId = input.id;
   } catch (error) {
     if (error instanceof ApiError) throw new ApiError(friendlyError(error), error.status);
@@ -169,8 +178,7 @@ async function removeBattery(id: string): Promise<void> {
   state.actionBusy = id + ':remove';
   try {
     await api.fleetRemove(id);
-    await refresh();
-    if (state.batteries.some((battery) => battery.id === id)) await refresh();
+    await refresh(true);
   } catch (error) {
     throw new Error(friendlyError(error));
   } finally {
@@ -190,8 +198,11 @@ async function runControl(id: string, action: FleetAction): Promise<void> {
     await api.fleetControl(id, action);
     const expectedState =
       action === 'charge' ? 'charging' : action === 'discharge' ? 'discharging' : 'idle';
-    await refresh();
-    if (state.batteries.find((item) => item.id === id)?.state !== expectedState) await refresh();
+    await refresh(true);
+    if (state.batteries.find((item) => item.id === id)?.state !== expectedState) {
+      state.error =
+        'The command was accepted, but the latest fleet snapshot has not reflected it yet.';
+    }
   } catch (error) {
     throw new Error(friendlyError(error));
   } finally {
@@ -203,7 +214,7 @@ export function useFleetStore() {
   return {
     state: readonly(state),
     selected,
-    refresh,
+    refresh: () => refresh(),
     startPolling,
     stopPolling,
     selectBattery,

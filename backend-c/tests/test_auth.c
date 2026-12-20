@@ -13,6 +13,17 @@ int main(void)
         return 1;
     }
 
+    if (!auth_set_trusted_proxy_secret(session_secret)) {
+        fputs("trusted proxy secret configuration failed\n", stderr);
+        auth_clear_secrets();
+        return 1;
+    }
+    if (auth_set_trusted_proxy_secret("short")) {
+        fputs("short trusted proxy secret was accepted\n", stderr);
+        auth_clear_secrets();
+        return 1;
+    }
+
     char session_cookie[320];
     char csrf_cookie[65];
 
@@ -44,6 +55,6 @@ int main(void)
     }
 
     auth_clear_secrets();
-    puts("authentication password tests passed");
+    puts("authentication and trusted proxy configuration tests passed");
     return 0;
 }

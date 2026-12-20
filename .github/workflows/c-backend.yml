@@ -1,7 +1,7 @@
 name: C backend CI
 on:
   push:
-    branches: [rewrite/c-backend]
+    branches: [main, rewrite/c-backend]
   pull_request:
     branches: [main]
 jobs:
@@ -47,6 +47,7 @@ jobs:
           BMS_AUTH_PASSWORD: ci_test_password_123
           BMS_SESSION_SECRET: ci_test_session_secret_12345678901234567890
           BMS_DEVICE_TOKEN: ci_test_device_token
+          BMS_PROXY_SHARED_SECRET: ci_test_proxy_secret_0123456789abcdef0123456789abcdef
         run: |
           set -Eeuo pipefail
 
@@ -100,6 +101,25 @@ jobs:
           test "${#csrf_token}" -eq 64
           cookie_header="__Host-bms_session=$session_cookie; __Host-bms_csrf=$csrf_token"
           echo "PASS: dashboard login issues session and CSRF credentials"
+
+          # Ensure trusted-proxy login throttling uses the actual visitor IP, not the shared proxy IP.
+          for attempt in {1..5}; do
+            proxy_failure_status=$(curl --silent --show-error -o /tmp/proxy-login-failure.json -w '%{http_code}' \
+              -H 'Content-Type: application/json' \
+              -H 'X-BMS-Client-IP: 198.51.100.10' \
+              -H "X-BMS-Proxy-Token: $BMS_PROXY_SHARED_SECRET" \
+              -d "{\"username\":\"$BMS_AUTH_USERNAME\",\"password\":\"wrong-password\"}" \
+              http://127.0.0.1:18080/auth/login)
+            test "$proxy_failure_status" = "401"
+          done
+          isolated_login_status=$(curl --silent --show-error -o /tmp/proxy-login-success.json -w '%{http_code}' \
+            -H 'Content-Type: application/json' \
+            -H 'X-BMS-Client-IP: 198.51.100.11' \
+            -H "X-BMS-Proxy-Token: $BMS_PROXY_SHARED_SECRET" \
+            -d "{\"username\":\"$BMS_AUTH_USERNAME\",\"password\":\"$BMS_AUTH_PASSWORD\"}" \
+            http://127.0.0.1:18080/auth/login)
+          test "$isolated_login_status" = "200"
+          echo "PASS: trusted proxy rate limits are isolated by client IP"
 
           # Device telemetry must reject missing and invalid bearer tokens.
           invalid_device_status=$(curl --silent --show-error -o /tmp/invalid-device.json -w '%{http_code}' \

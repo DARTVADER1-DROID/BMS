@@ -7,6 +7,7 @@
 struct MHD_Connection;
 
 bool auth_init(const char *username, const char *password, const char *secret);
+bool auth_set_trusted_proxy_secret(const char *secret);
 bool auth_verify_credentials(const char *username, const char *password);
 bool auth_login_allowed(struct MHD_Connection *connection);
 void auth_login_failed(struct MHD_Connection *connection);

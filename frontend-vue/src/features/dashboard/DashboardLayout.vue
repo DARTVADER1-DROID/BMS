@@ -16,7 +16,7 @@ async function logout(): Promise<void> { await session.signOut(); }
 <template>
   <div class="app-shell">
     <header class="topbar">
-      <RouterLink to="/dashboard" class="brand">
+      <RouterLink to="/fleet" class="brand">
         <span class="brand-mark">B</span>
         <span><strong>BATTERY SYSTEM</strong><small>MANAGEMENT CONSOLE</small></span>
       </RouterLink>

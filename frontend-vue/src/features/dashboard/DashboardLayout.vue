@@ -34,7 +34,6 @@ async function logout(): Promise<void> { await session.signOut(); }
     <main class="page-content"><RouterView /></main>
     <footer class="footer">
       <span>BMS · C backend</span>
-      <span v-if="dashboard.state.lastUpdated">Updated {{ dashboard.state.lastUpdated.toLocaleTimeString() }}</span>
     </footer>
   </div>
 </template>

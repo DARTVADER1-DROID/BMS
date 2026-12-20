@@ -1,0 +1,167 @@
+import { computed, reactive, readonly } from "vue";
+import { ApiError, api } from "../../services/api/client";
+import type { FleetAction, FleetBattery, FleetRegistration } from "./fleet-types";
+import { isValidFleetId, isValidFleetName } from "./fleet-types";
+
+const POLL_INTERVAL_MS = 5000;
+const state = reactive({
+  batteries: [] as FleetBattery[],
+  selectedId: "",
+  loading: false,
+  refreshing: false,
+  error: "",
+  actionBusy: "",
+  lastUpdated: null as Date | null,
+});
+let active = false;
+let timer: ReturnType<typeof setTimeout> | null = null;
+let controller: AbortController | null = null;
+let inFlight: Promise<void> | null = null;
+
+const selected = computed(
+  () => state.batteries.find((battery) => battery.id === state.selectedId) ?? null,
+);
+
+function friendlyError(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return error instanceof Error ? error.message : "The fleet request failed.";
+  }
+  const messages: Record<string, string> = {
+    unauthenticated: "Your session has expired. Sign in again.",
+    csrf_failed: "The security token expired. Refresh the page and retry.",
+    invalid_request: "The registration data is invalid.",
+    duplicate_battery: "A battery with this ID is already registered.",
+    device_token_already_assigned: "This device token is already assigned to another battery.",
+    fleet_capacity_reached: "The fleet has reached its configured capacity.",
+    battery_not_found: "This battery no longer exists. Refresh the fleet.",
+    invalid_state_transition: "That operation is not allowed from the battery's current state.",
+    safety_interlock: "The backend safety interlock rejected this operation.",
+    control_not_commissioned: "Controls have not been commissioned for this battery.",
+    bms_operation_rejected: "The BMS rejected this operation.",
+  };
+  return messages[error.message] || error.message;
+}
+
+async function refresh(): Promise<void> {
+  if (inFlight) return inFlight;
+  controller = new AbortController();
+  const currentController = controller;
+  state.refreshing = true;
+  state.loading = state.batteries.length === 0;
+  inFlight = (async () => {
+    try {
+      const response = await api.fleetList(currentController.signal);
+      if (currentController.signal.aborted) return;
+      if (!Array.isArray(response.batteries) || response.batteries.length > 32 ||
+          response.count !== response.batteries.length) {
+        throw new Error("The backend returned an invalid fleet snapshot.");
+      }
+      const ids = new Set<string>();
+      for (const battery of response.batteries) {
+        if (!battery || !isValidFleetId(battery.id) || !isValidFleetName(battery.name) ||
+            ids.has(battery.id) || typeof battery.state !== "string" ||
+            typeof battery.online !== "boolean" || typeof battery.safe !== "boolean" ||
+            typeof battery.control_enabled !== "boolean" ||
+            ![battery.voltage, battery.current, battery.temperature, battery.last_seen, battery.cycle_count]
+              .every(Number.isFinite)) {
+          throw new Error("The backend returned malformed battery data.");
+        }
+        ids.add(battery.id);
+      }
+      state.batteries = response.batteries;
+      if (!ids.has(state.selectedId)) state.selectedId = response.batteries[0]?.id ?? "";
+      state.error = "";
+      state.lastUpdated = new Date();
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        state.error = friendlyError(error);
+      }
+    } finally {
+      if (controller === currentController) controller = null;
+      state.loading = false;
+      state.refreshing = false;
+      inFlight = null;
+    }
+  })();
+  return inFlight;
+}
+
+async function poll(): Promise<void> {
+  await refresh();
+  if (active) timer = setTimeout(() => void poll(), POLL_INTERVAL_MS);
+}
+
+function startPolling(): void {
+  if (active) return;
+  active = true;
+  void poll();
+}
+
+function stopPolling(): void {
+  active = false;
+  if (timer !== null) clearTimeout(timer);
+  timer = null;
+  controller?.abort();
+  controller = null;
+}
+
+function selectBattery(id: string): void {
+  if (state.batteries.some((battery) => battery.id === id)) state.selectedId = id;
+}
+
+async function registerBattery(input: FleetRegistration): Promise<void> {
+  if (!isValidFleetId(input.id) || !isValidFleetName(input.name) ||
+      !/^[A-Fa-f0-9]{64}$/.test(input.device_token)) {
+    throw new Error("Enter a valid battery ID, name and generated device token.");
+  }
+  await api.fleetRegister(input);
+  await refresh();
+  state.selectedId = input.id;
+}
+
+async function removeBattery(id: string): Promise<void> {
+  if (!isValidFleetId(id)) throw new Error("Invalid battery ID.");
+  state.actionBusy = id + ":remove";
+  try {
+    await api.fleetRemove(id);
+    await refresh();
+  } catch (error) {
+    state.error = friendlyError(error);
+    throw error;
+  } finally {
+    state.actionBusy = "";
+  }
+}
+
+async function runControl(id: string, action: FleetAction): Promise<void> {
+  const battery = state.batteries.find((item) => item.id === id);
+  if (!battery || !isValidFleetId(id)) throw new Error("Select a registered battery first.");
+  if (!battery.control_enabled) throw new Error("Controls are not commissioned for this battery.");
+  if (action !== "stop" && (!battery.safe || !battery.online)) {
+    throw new Error("Charge and discharge require an online battery with a safe status.");
+  }
+  state.actionBusy = id + ":" + action;
+  try {
+    await api.fleetControl(id, action);
+    await refresh();
+  } catch (error) {
+    state.error = friendlyError(error);
+    throw error;
+  } finally {
+    state.actionBusy = "";
+  }
+}
+
+export function useFleetStore() {
+  return {
+    state: readonly(state),
+    selected,
+    refresh,
+    startPolling,
+    stopPolling,
+    selectBattery,
+    registerBattery,
+    removeBattery,
+    runControl,
+  };
+}

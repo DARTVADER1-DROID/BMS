@@ -29,15 +29,13 @@ const controlEnabled = ref(false);
 const canCharge = computed(() => Boolean(
   selected.value && selected.value.control_enabled &&
   selected.value.safe && selected.value.online &&
-  selected.value.state !== "charging" && selected.value.state !== "discharging",
+  selected.value.state === "idle",
 ));
 const canStop = computed(() => Boolean(
   selected.value && selected.value.control_enabled &&
   selected.value.state !== "idle",
 ));
-const selectedBusy = computed(() => Boolean(
-  selected.value && state.actionBusy.startsWith(selected.value.id + ":"),
-));
+const selectedBusy = computed(() => state.actionBusy !== "");
 
 onMounted(fleet.startPolling);
 onUnmounted(fleet.stopPolling);
@@ -132,6 +130,7 @@ async function removeSelected(): Promise<void> {
 }
 async function sendControl(action: "charge" | "discharge" | "stop"): Promise<void> {
   if (!selected.value) return;
+  if (action !== "stop" && !window.confirm("Send " + action + " command to " + selected.value.name + "?")) return;
   actionError.value = "";
   try {
     await fleet.runControl(selected.value.id, action);

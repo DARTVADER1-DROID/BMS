@@ -25,7 +25,7 @@ export function readCsrfCookie(cookieString: string): string {
 export function createApiClient(baseUrl: string, fetchImplementation: typeof fetch = fetch) {
   const base = baseUrl.replace(/\/$/, "");
 
-  async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  async function request<T>(path: string, options: RequestInit = {}, fleetRoute = false): Promise<T> {
     const method = (options.method || "GET").toUpperCase();
     const headers = new Headers(options.headers);
     const isLogin = path === "/auth/login";
@@ -37,7 +37,8 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       if (csrf) headers.set("X-CSRF-Token", csrf);
     }
 
-    const response = await fetchImplementation(base + path, {
+    const requestUrl = fleetRoute && base.endsWith("/api") ? base.slice(0, -4) + path : base + path;
+    const response = await fetchImplementation(requestUrl, {
       ...options, method, headers, credentials: "include",
     });
     if (response.status === 401 && !isLogin && typeof window !== "undefined") {
@@ -73,15 +74,15 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     updateCycles: (count: number) =>
       request<ControlResponse>(`/cycles?count=${count}`, { method: "POST" }),
     fleetList: (signal?: AbortSignal) =>
-      request<FleetListResponse>("/fleet/batteries", { signal }),
+      request<FleetListResponse>("/api/fleet/batteries", { signal }, true),
     fleetRegister: (battery: FleetRegistrationRequest) =>
       request<FleetMutationResponse>("/fleet/batteries", {
         method: "POST", body: JSON.stringify(battery),
       }),
     fleetRemove: (id: string) =>
-      request<FleetMutationResponse>(`/fleet/batteries/${encodeURIComponent(id)}`, { method: "DELETE" }),
+      request<FleetMutationResponse>(`/api/fleet/batteries/${encodeURIComponent(id)}`, { method: "DELETE" }, true),
     fleetControl: (id: string, action: "charge" | "discharge" | "stop") =>
-      request<FleetMutationResponse>(`/fleet/batteries/${encodeURIComponent(id)}/${action}`, { method: "POST" }),
+      request<FleetMutationResponse>(`/api/fleet/batteries/${encodeURIComponent(id)}/${action}`, { method: "POST" }, true),
   };
 }
 

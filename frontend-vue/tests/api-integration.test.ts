@@ -52,7 +52,7 @@ describe("API client integration contract", () => {
 
   it("maps fleet reads and mutations to authenticated fleet routes", async () => {
     vi.stubGlobal("document", { cookie: "__Host-bms_csrf=fleet-csrf" });
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ batteries: [], count: 0 }));
+    const fetchMock = vi.fn().mockImplementation(() => jsonResponse({ batteries: [], count: 0 }));
     const client = createApiClient("/api", fetchMock as unknown as typeof fetch);
 
     await client.fleetList();

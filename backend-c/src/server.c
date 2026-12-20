@@ -122,6 +122,13 @@ static enum MHD_Result handle_request(
         return http_send_response(&server_context, connection, 200, OPENAPI_DOCUMENT);
     }
 
+    if (strncmp(url, "/api/fleet/", 11) == 0) {
+        if (!auth_validate_request(connection)) {
+            return http_send_response(&server_context, connection, 401, "{\"error\":\"unauthenticated\"}");
+        }
+        return fleet_routes_handle(&server_context, connection, url, method, body);
+    }
+
     if (strcmp(method, MHD_HTTP_METHOD_GET) == 0) {
         if (!auth_validate_request(connection)) {
             return http_send_response(&server_context, connection, 401, "{\"error\":\"unauthenticated\"}");
@@ -136,15 +143,6 @@ static enum MHD_Result handle_request(
             405,
             "{\"error\":\"method_not_allowed\"}"
         );
-    }
-
-    if (strncmp(url, "/api/fleet/", 11) == 0) {
-        if (strcmp(method, MHD_HTTP_METHOD_POST) == 0
-            && strstr(url, "/telemetry") == NULL
-            && !auth_validate_csrf(connection)) {
-            return http_send_response(&server_context, connection, 403, "{\\"error\\":\\"csrf_failed\\"}");
-        }
-        return fleet_routes_handle(&server_context, connection, url, method, body);
     }
 
     if (strcmp(url, "/update") == 0) {

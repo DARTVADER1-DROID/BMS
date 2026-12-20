@@ -15,6 +15,7 @@ pkg_check_modules(CJSON REQUIRED IMPORTED_TARGET libcjson)
 add_library(
     bms_core STATIC
     src/bms.c
+    src/fleet_manager.c
     src/diagnostic.c
     src/battery_features.c
     src/battery_health.c
@@ -37,6 +38,7 @@ add_executable(
     src/telemetry_routes.c
     src/control_routes.c
     src/read_routes.c
+    src/fleet_routes.c
 )
 target_link_libraries(
     bms-server PRIVATE
@@ -54,6 +56,10 @@ include(CTest)
 
 if(BUILD_TESTING)
     find_package(Python3 COMPONENTS Interpreter REQUIRED)
+
+    add_executable(test_fleet_manager tests/test_fleet_manager.c)
+    target_link_libraries(test_fleet_manager PRIVATE bms_core OpenSSL::Crypto)
+    add_test(NAME fleet_manager_tests COMMAND test_fleet_manager)
 
     add_executable(test_bms tests/test_bms.c)
     target_link_libraries(test_bms PRIVATE bms_core)

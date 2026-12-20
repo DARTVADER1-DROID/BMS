@@ -163,16 +163,6 @@ test('sends commissioned controls and authenticated telemetry to the selected ba
   const stalePack = page.getByRole('button', { name: /Control Test Pack/ });
   if (await stalePack.count()) {
     await stalePack.first().click();
-    const stopButton = page.getByRole('button', { name: 'Stop', exact: true });
-    if (await stopButton.isEnabled()) {
-      const staleStop = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/e2e-control-pack/stop') &&
-          response.request().method() === 'POST',
-      );
-      await stopButton.click();
-      await staleStop;
-    }
     page.once('dialog', (dialog) => dialog.accept());
     const staleRemoval = page.waitForResponse(
       (response) =>
@@ -218,7 +208,7 @@ test('sends commissioned controls and authenticated telemetry to the selected ba
   );
   await page.getByRole('button', { name: 'Start charging' }).click();
   expect((await charge).status()).toBe(200);
-  await expect(page.locator('.fleet-meta dd')).toHaveText('charging');
+  await expect(page.locator('.fleet-meta > div:first-child dd')).toHaveText('charging');
 
   const stop = page.waitForResponse(
     (response) =>
@@ -226,7 +216,7 @@ test('sends commissioned controls and authenticated telemetry to the selected ba
   );
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   expect((await stop).status()).toBe(200);
-  await expect(page.locator('.fleet-meta dd')).toHaveText('idle');
+  await expect(page.locator('.fleet-meta > div:first-child dd')).toHaveText('idle');
 
   page.once('dialog', (dialog) => dialog.accept());
   const removal = page.waitForResponse(

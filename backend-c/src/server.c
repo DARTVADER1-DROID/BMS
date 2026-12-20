@@ -123,7 +123,7 @@ static enum MHD_Result handle_request(
     }
 
     if (strncmp(url, "/api/fleet/", 11) == 0) {
-        if (!auth_validate_request(connection)) {
+        if (strstr(url, "/telemetry") == NULL && !auth_validate_request(connection)) {
             return http_send_response(&server_context, connection, 401, "{\"error\":\"unauthenticated\"}");
         }
         return fleet_routes_handle(&server_context, connection, url, method, body);

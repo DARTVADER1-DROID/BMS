@@ -137,3 +137,51 @@ test("keeps the fleet interface usable on a narrow mobile viewport", async ({ pa
   );
   expect(horizontalOverflow, "fleet layout must not overflow a 375px viewport").toBe(false);
 });
+
+test("sends commissioned controls and authenticated telemetry to the selected battery", async ({ page, request }) => {
+  await signIn(page);
+  await page.getByRole("button", { name: /Register first battery/ }).click();
+  await page.getByLabel("Battery ID").fill("e2e-control-pack");
+  await page.getByLabel("Display name").fill("Control Test Pack");
+  await page.locator(".commission-check input").check();
+  page.once("dialog", (dialog) => dialog.accept());
+  const registration = page.waitForResponse((response) =>
+    response.url().includes("/api/fleet/batteries") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Register battery", exact: true }).click();
+  expect((await registration).status()).toBe(201);
+  const token = await page.locator(".token-reveal code").textContent();
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  await page.getByRole("button", { name: "I've saved it" }).click();
+
+  const telemetry = await request.post("/api/fleet/batteries/e2e-control-pack/telemetry", {
+    headers: { Authorization: "Bearer " + token },
+    data: { voltage: 3.7, current: 0.1, temperature: 25, sequence: 1 },
+  });
+  expect(telemetry.status()).toBe(200);
+  await page.getByRole("button", { name: "Refresh fleet" }).click();
+  await expect(page.getByText("Safety OK")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start charging" })).toBeEnabled();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  const charge = page.waitForResponse((response) =>
+    response.url().endsWith("/e2e-control-pack/charge") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Start charging" }).click();
+  expect((await charge).status()).toBe(200);
+  await expect(page.getByText("charging", { exact: true })).toBeVisible();
+
+  const stop = page.waitForResponse((response) =>
+    response.url().endsWith("/e2e-control-pack/stop") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  expect((await stop).status()).toBe(200);
+  await expect(page.getByText("idle", { exact: true })).toBeVisible();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  const removal = page.waitForResponse((response) =>
+    response.url().endsWith("/e2e-control-pack") && response.request().method() === "DELETE",
+  );
+  await page.getByRole("button", { name: "Unregister" }).click();
+  expect((await removal).status()).toBe(200);
+});

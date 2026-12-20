@@ -40,10 +40,6 @@ jobs:
             server.mjs \
             server.node-test.mjs \
             tests/fleet-store.integration.test.ts \
-            playwright.config.ts \
-            server.mjs \
-            server.node-test.mjs \
-            tests/fleet-store.integration.test.ts \
             src/app/router.ts \
             src/features/dashboard/DashboardLayout.vue \
             src/features/dashboard/DashboardView.vue \

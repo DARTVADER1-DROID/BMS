@@ -1,44 +1,8 @@
+import type { FleetBatteryResponse, FleetRegistrationRequest } from "../../services/api/contracts";
+
 export type FleetAction = "charge" | "discharge" | "stop";
-
-export interface FleetBattery {
-  id: string;
-  name: string;
-  state: string;
-  online: boolean;
-  safe: boolean;
-  control_enabled: boolean;
-  voltage: number;
-  current: number;
-  temperature: number;
-  last_seen: number;
-  cycle_count: number;
-}
-
-export interface FleetListResponse {
-  batteries: FleetBattery[];
-  count: number;
-}
-
-export interface FleetMutationResponse {
-  error?: string;
-  message?: string;
-}
-
-export interface FleetRegistration {
-  id: string;
-  name: string;
-  device_token: string;
-  voltage_min: number;
-  voltage_max: number;
-  current_min: number;
-  current_max: number;
-  temperature_min: number;
-  temperature_max: number;
-  soc_voltage_min: number;
-  soc_voltage_max: number;
-  rated_useful_life: number;
-  control_enabled: boolean;
-}
+export type FleetBattery = FleetBatteryResponse;
+export type FleetRegistration = FleetRegistrationRequest;
 
 export function isValidFleetId(value: string): boolean {
   return value.length >= 1 && value.length <= 36 &&

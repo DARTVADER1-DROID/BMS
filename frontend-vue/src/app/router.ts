@@ -18,6 +18,6 @@ export const router = createRouter({
         { path: "cycles", name: "cycles", component: CyclesView },
       ],
     },
-    { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
+    { path: "/:pathMatch(.*)*", redirect: "/fleet" },
   ],
 });

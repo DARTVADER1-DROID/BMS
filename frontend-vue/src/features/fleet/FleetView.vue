@@ -246,9 +246,9 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         <span class="status-pill" :class="selected.control_enabled ? 'status-ok' : 'status-warn'"><i></i>{{ selected.control_enabled ? "Controls commissioned" : "Controls disabled" }}</span>
       </div>
       <div class="fleet-metrics">
-        <div><span>Voltage</span><strong>{{ metric(selected.voltage, 3) }} <small>V</small></strong></div>
-        <div><span>Current</span><strong>{{ metric(selected.current, 3) }} <small>A</small></strong></div>
-        <div><span>Temperature</span><strong>{{ metric(selected.temperature, 2) }} <small>°C</small></strong></div>
+        <div><span>Voltage</span><strong>{{ metric(selected.online ? selected.voltage : Number.NaN, 3) }} <small>V</small></strong></div>
+        <div><span>Current</span><strong>{{ metric(selected.online ? selected.current : Number.NaN, 3) }} <small>A</small></strong></div>
+        <div><span>Temperature</span><strong>{{ metric(selected.online ? selected.temperature : Number.NaN, 2) }} <small>°C</small></strong></div>
         <div><span>Cycle count</span><strong>{{ selected.cycle_count.toLocaleString() }}</strong></div>
       </div>
       <dl class="details-list fleet-meta">

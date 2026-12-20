@@ -39,6 +39,7 @@ test("protects dashboard routes and rejects invalid credentials", async ({ page 
 
 test("authenticates and renders live telemetry from the C backend", async ({ page }) => {
   await signIn(page);
+  await page.getByRole("link", { name: "Single battery" }).click();
   await expect(page.getByText("API online")).toBeVisible();
   await expect(page.getByText("Hardware linked")).toBeVisible();
   await expect(page.getByText("3.700", { exact: true })).toBeVisible();
@@ -68,6 +69,7 @@ test("navigates between dashboard modules without losing the session", async ({ 
 
 test("keeps hardware control actions disabled until backend commissioning", async ({ page }) => {
   await signIn(page);
+  await page.getByRole("link", { name: "Single battery" }).click();
   await expect(page.getByText(/controls are disabled by the backend/i)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start charging" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Start discharging" })).toBeDisabled();

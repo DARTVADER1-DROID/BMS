@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDeviceToken, isValidFleetId, isValidFleetName } from "../src/features/fleet/fleet-types";
+import { createDeviceToken, isValidFleetId, isValidFleetName, validateFleetConfiguration } from "../src/features/fleet/fleet-types";
 
 describe("fleet input contracts", () => {
   it("accepts only backend-compatible battery identifiers", () => {
@@ -15,6 +15,19 @@ describe("fleet input contracts", () => {
     expect(isValidFleetName("")).toBe(false);
     expect(isValidFleetName("bad\nname")).toBe(false);
     expect(isValidFleetName("x".repeat(64))).toBe(false);
+  });
+
+  it("enforces the numeric bounds used by the C fleet registry", () => {
+    const valid = {
+      voltage_min: 2.5, voltage_max: 4.3, current_min: -5, current_max: 5,
+      temperature_min: 0, temperature_max: 60, soc_voltage_min: 2.5,
+      soc_voltage_max: 4.2, rated_useful_life: 1000,
+    };
+    expect(validateFleetConfiguration(valid)).toBe("");
+    expect(validateFleetConfiguration({ ...valid, temperature_max: 301 })).not.toBe("");
+    expect(validateFleetConfiguration({ ...valid, voltage_min: 4.3 })).not.toBe("");
+    expect(validateFleetConfiguration({ ...valid, rated_useful_life: -1 })).not.toBe("");
+    expect(validateFleetConfiguration({ ...valid, current_max: Number.NaN })).not.toBe("");
   });
 
   it("generates a 256-bit hexadecimal device credential from Web Crypto", () => {

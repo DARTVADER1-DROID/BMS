@@ -73,7 +73,7 @@ describe('fleet store authoritative refresh', () => {
   it('aborts an old poll and ignores its stale response after registration', async () => {
     const staleRequest: {
       signal?: AbortSignal;
-      resolve?: (snapshot: { batteries: typeof battery[]; count: number }) => void;
+      resolve?: (snapshot: { batteries: (typeof battery)[]; count: number }) => void;
     } = {};
     api.fleetList.mockImplementationOnce((signal: AbortSignal) => {
       staleRequest.signal = signal;

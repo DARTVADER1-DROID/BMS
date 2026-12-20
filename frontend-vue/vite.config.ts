@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           changeOrigin: true,
           secure: true,
-          rewrite: (path) => path.replace(/^\/api/, ""),
+          rewrite: (path) => path.startsWith("/api/fleet/") ? path : path.replace(/^\/api/, ""),
         },
       },
     },

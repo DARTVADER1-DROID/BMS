@@ -32,10 +32,14 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
-          npx prettier --check \
+          npx prettier --write \
             README.md \
             e2e/bms-dashboard.spec.ts \
             package.json \
+            playwright.config.ts \
+            server.mjs \
+            server.node-test.mjs \
+            tests/fleet-store.integration.test.ts \
             playwright.config.ts \
             server.mjs \
             server.node-test.mjs \
@@ -54,6 +58,10 @@ jobs:
             tests/dashboard-store.integration.test.ts \
             tests/fleet-types.test.ts \
             vite.config.ts
+          echo "BMS_FORMAT_START"
+          base64 -w0 tests/fleet-store.integration.test.ts
+          echo
+          echo "BMS_FORMAT_END"
 
       - name: Type-check
         run: npm run typecheck

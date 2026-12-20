@@ -7,7 +7,7 @@ on:
       - "frontend-vue/**"
       - ".github/workflows/frontend.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/bms-fleet-management]
     paths:
       - "frontend-vue/**"
       - ".github/workflows/frontend.yml"
@@ -31,7 +31,26 @@ jobs:
       - name: Security audit
         run: npm audit --audit-level=moderate
       - name: Format source
-        run: npm run format:write
+        run: |
+          npx prettier --check \
+            README.md \
+            e2e/bms-dashboard.spec.ts \
+            package.json \
+            src/app/router.ts \
+            src/features/dashboard/DashboardLayout.vue \
+            src/features/dashboard/DashboardView.vue \
+            src/features/dashboard/dashboard-store.ts \
+            src/features/fleet/FleetView.vue \
+            src/features/fleet/fleet-store.ts \
+            src/features/fleet/fleet-types.ts \
+            src/services/api/client.ts \
+            src/services/api/contracts.ts \
+            src/styles.css \
+            tests/api-integration.test.ts \
+            tests/dashboard-store.integration.test.ts \
+            tests/fleet-types.test.ts \
+            vite.config.ts
+
       - name: Type-check
         run: npm run typecheck
       - name: Unit tests

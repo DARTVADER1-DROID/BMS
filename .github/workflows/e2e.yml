@@ -8,7 +8,7 @@ on:
       - "frontend-vue/**"
       - ".github/workflows/e2e.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feature/bms-fleet-management]
     paths:
       - "backend-c/**"
       - "frontend-vue/**"

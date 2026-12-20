@@ -169,7 +169,9 @@ async function runControl(id: string, action: FleetAction): Promise<void> {
   state.actionBusy = id + ":" + action;
   try {
     await api.fleetControl(id, action);
+    const expectedState = action === "charge" ? "charging" : action === "discharge" ? "discharging" : "idle";
     await refresh();
+    if (state.batteries.find((item) => item.id === id)?.state !== expectedState) await refresh();
   } catch (error) {
     throw new Error(friendlyError(error));
   } finally {

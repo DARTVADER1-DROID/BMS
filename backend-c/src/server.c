@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "bms.h"
+#include "fleet_manager.h"
+#include "fleet_routes.h"
 #include "auth.h"
 #include "api_docs.h"
 #include "server_context.h"
@@ -26,6 +28,7 @@
 #define REQUEST_BODY_LIMIT 8192
 
 static Bms g_bms;
+static BmsFleetManager g_fleet;
 static volatile sig_atomic_t server_running = 1;
 
 static BmsServerContext server_context;
@@ -117,6 +120,13 @@ static enum MHD_Result handle_request(
     if (strcmp(method, MHD_HTTP_METHOD_GET) == 0
         && strcmp(url, "/openapi.json") == 0) {
         return http_send_response(&server_context, connection, 200, OPENAPI_DOCUMENT);
+    }
+
+    if (strncmp(url, "/api/fleet/", 11) == 0) {
+        if (strstr(url, "/telemetry") == NULL && !auth_validate_request(connection)) {
+            return http_send_response(&server_context, connection, 401, "{\"error\":\"unauthenticated\"}");
+        }
+        return fleet_routes_handle(&server_context, connection, url, method, body);
     }
 
     if (strcmp(method, MHD_HTTP_METHOD_GET) == 0) {
@@ -239,6 +249,7 @@ static void *safety_monitor_thread(void *unused)
 
     while (server_running) {
         bms_tick(&g_bms, http_monotonic_time_seconds());
+        fleet_tick(&g_fleet, http_monotonic_time_seconds());
         nanosleep(&interval, NULL);
     }
 
@@ -289,7 +300,9 @@ int main(void)
     }
 
     bms_init(&g_bms);
+    if (fleet_init(&g_fleet) != FLEET_OK) { bms_destroy(&g_bms); return 1; }
     server_context.bms = &g_bms;
+    server_context.fleet = &g_fleet;
     port = configured_port();
 
     if (pthread_create(
@@ -298,6 +311,7 @@ int main(void)
             safety_monitor_thread,
             NULL
         ) != 0) {
+        fleet_destroy(&g_fleet);
         bms_destroy(&g_bms);
         return 1;
     }
@@ -324,6 +338,7 @@ int main(void)
 
         server_running = 0;
         pthread_join(safety_thread, NULL);
+        fleet_destroy(&g_fleet);
         bms_destroy(&g_bms);
 
         return 1;
@@ -349,6 +364,7 @@ int main(void)
 
     MHD_stop_daemon(daemon);
     pthread_join(safety_thread, NULL);
+    fleet_destroy(&g_fleet);
     bms_destroy(&g_bms);
     auth_clear_secrets();
 

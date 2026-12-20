@@ -94,7 +94,7 @@ enum MHD_Result http_send_response(
     MHD_add_response_header(
         http_response,
         "Access-Control-Allow-Methods",
-        "GET, POST, OPTIONS"
+        "GET, POST, DELETE, OPTIONS"
     );
 
     result = MHD_queue_response(

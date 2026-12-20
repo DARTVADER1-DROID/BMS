@@ -50,6 +50,36 @@ describe("API client integration contract", () => {
     expect(options.body).toBeUndefined();
   });
 
+  it("maps fleet reads and mutations to authenticated fleet routes", async () => {
+    vi.stubGlobal("document", { cookie: "__Host-bms_csrf=fleet-csrf" });
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ batteries: [], count: 0 }));
+    const client = createApiClient("/api", fetchMock as unknown as typeof fetch);
+
+    await client.fleetList();
+    await client.fleetRegister({
+      id: "rack-a.1", name: "Rack A Pack 1", device_token: "a".repeat(64),
+      voltage_min: 2.5, voltage_max: 4.3, current_min: -5, current_max: 5,
+      temperature_min: 0, temperature_max: 60, soc_voltage_min: 2.5,
+      soc_voltage_max: 4.2, rated_useful_life: 1000, control_enabled: false,
+    });
+    await client.fleetControl("rack-a.1", "charge");
+    await client.fleetControl("rack-a.1", "discharge");
+    await client.fleetControl("rack-a.1", "stop");
+    await client.fleetRemove("rack-a.1");
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "/api/fleet/batteries", "/api/fleet/batteries", "/api/fleet/batteries/rack-a.1/charge",
+      "/api/fleet/batteries/rack-a.1/discharge", "/api/fleet/batteries/rack-a.1/stop",
+      "/api/fleet/batteries/rack-a.1",
+    ]);
+    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe("POST");
+    expect((fetchMock.mock.calls[2][1] as RequestInit).method).toBe("POST");
+    expect((fetchMock.mock.calls[5][1] as RequestInit).method).toBe("DELETE");
+    for (const [, options] of fetchMock.mock.calls.slice(1)) {
+      expect(new Headers((options as RequestInit).headers).get("X-CSRF-Token")).toBe("fleet-csrf");
+    }
+  });
+
   it("preserves zero when updating the cycle counter", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ message: "updated" }));
     const client = createApiClient("/api", fetchMock as unknown as typeof fetch);

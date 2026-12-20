@@ -1,7 +1,7 @@
 import type {
   ControlResponse, HardwareResponse, HealthResponse, LoginResponse,
   RulResponse, SessionResponse, SocResponse, SohResponse, StateResponse,
-  TelemetryResponse,
+  TelemetryResponse, FleetListResponse, FleetMutationResponse, FleetRegistrationRequest,
 } from "./contracts";
 
 export class ApiError extends Error {
@@ -72,6 +72,16 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       request<ControlResponse>(`/${name}`, { method: "POST" }),
     updateCycles: (count: number) =>
       request<ControlResponse>(`/cycles?count=${count}`, { method: "POST" }),
+    fleetList: (signal?: AbortSignal) =>
+      request<FleetListResponse>("/fleet/batteries", { signal }),
+    fleetRegister: (battery: FleetRegistrationRequest) =>
+      request<FleetMutationResponse>("/fleet/batteries", {
+        method: "POST", body: JSON.stringify(battery),
+      }),
+    fleetRemove: (id: string) =>
+      request<FleetMutationResponse>(`/fleet/batteries/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    fleetControl: (id: string, action: "charge" | "discharge" | "stop") =>
+      request<FleetMutationResponse>(`/fleet/batteries/${encodeURIComponent(id)}/${action}`, { method: "POST" }),
   };
 }
 

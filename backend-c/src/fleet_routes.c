@@ -4,6 +4,8 @@
 #include "auth.h"
 #include <cjson/cJSON.h>
 #include <stdio.h>
+#include <math.h>
+#include <stdint.h>
 #include <string.h>
 static enum MHD_Result err(const BmsServerContext*c,struct MHD_Connection*x,unsigned code,const char*m){cJSON*j=http_create_json_object();cJSON_AddStringToObject(j,"error",m);enum MHD_Result r=http_send_json_response(c,x,code,j);cJSON_Delete(j);return r;}
 static bool str(cJSON*j,const char*k,const char**o){cJSON*v=cJSON_GetObjectItemCaseSensitive(j,k);if(!cJSON_IsString(v)||!v->valuestring||!v->valuestring[0])return false;*o=v->valuestring;return true;}
@@ -17,7 +19,7 @@ enum MHD_Result fleet_routes_handle(const BmsServerContext*c,struct MHD_Connecti
  if(!p&&!strcmp(method,"DELETE")){if(!auth_validate_csrf(x))return err(c,x,403,"csrf_failed");FleetResult f=fleet_unregister(c->fleet,id);return f==FLEET_OK?err(c,x,200,"battery_removed"):err(c,x,f==FLEET_ERR_NOT_FOUND?404:400,fleet_result_name(f));}
  if(!p&&!strcmp(method,"GET")){BmsFleetSnapshot s;FleetResult f=fleet_snapshot(c->fleet,id,&s);if(f!=FLEET_OK)return err(c,x,404,fleet_result_name(f));cJSON*j=http_create_json_object();add(j,&s);enum MHD_Result r=http_send_json_response(c,x,200,j);cJSON_Delete(j);return r;}
  if(!p)return err(c,x,404,"not_found");const char*action=p+1;
- if(!strcmp(action,"telemetry")&&!strcmp(method,"POST")){cJSON*j=cJSON_Parse(body?body:"");double v,a,temp;bool ok=j&&num(j,"voltage",&v)&&num(j,"current",&a)&&num(j,"temperature",&temp);cJSON_Delete(j);if(!ok)return err(c,x,400,"invalid_telemetry");const char*h=MHD_lookup_connection_value(x,MHD_HEADER_KIND,"Authorization");if(!h||strncmp(h,"Bearer ",7))return err(c,x,401,"unauthorized_device");FleetResult f=fleet_update_telemetry(c->fleet,id,h+7,v,a,temp,http_monotonic_time_seconds());return f==FLEET_OK?err(c,x,200,"telemetry_updated"):err(c,x,f==FLEET_ERR_UNAUTHORIZED?401:f==FLEET_ERR_NOT_FOUND?404:400,fleet_result_name(f));}
+ if(!strcmp(action,"telemetry")&&!strcmp(method,"POST")){cJSON*j=cJSON_Parse(body?body:"");double v,a,temp,seq;bool ok=j&&num(j,"voltage",&v)&&num(j,"current",&a)&&num(j,"temperature",&temp)&&num(j,"sequence",&seq)&&seq>=0&&seq<=9007199254740991.0&&floor(seq)==seq;cJSON_Delete(j);if(!ok)return err(c,x,400,"invalid_telemetry");const char*h=MHD_lookup_connection_value(x,MHD_HEADER_KIND,"Authorization");if(!h||strncmp(h,"Bearer ",7))return err(c,x,401,"unauthorized_device");FleetResult f=fleet_update_telemetry(c->fleet,id,h+7,v,a,temp,http_monotonic_time_seconds(),(uint64_t)seq);return f==FLEET_OK?err(c,x,200,"telemetry_updated"):err(c,x,f==FLEET_ERR_UNAUTHORIZED?401:f==FLEET_ERR_NOT_FOUND?404:f==FLEET_ERR_REPLAY?409:400,fleet_result_name(f));}
  if(!strcmp(action,"charge")||!strcmp(action,"discharge")||!strcmp(action,"stop")){if(strcmp(method,"POST"))return err(c,x,405,"method_not_allowed");if(!auth_validate_csrf(x))return err(c,x,403,"csrf_failed");BmsState s=!strcmp(action,"charge")?BMS_CHARGING:!strcmp(action,"discharge")?BMS_DISCHARGING:BMS_IDLE;FleetResult f=fleet_control(c->fleet,id,s);return f==FLEET_OK?err(c,x,200,"command_accepted"):err(c,x,f==FLEET_ERR_NOT_FOUND?404:409,fleet_result_name(f));}
  return err(c,x,404,"not_found");
 }

@@ -12,7 +12,7 @@ export const router = createRouter({
       component: DashboardLayout,
       children: [
         { path: "", redirect: "/dashboard" },
-        { path: "dashboard", name: "dashboard", component: DashboardView },
+        { path: "dashboard", name: "dashboard", component: DashboardView },\n        { path: "fleet", name: "fleet", component: () => import("../features/fleet/FleetView.vue") },
         { path: "diagnostics", name: "diagnostics", component: DiagnosticsView },
         { path: "cycles", name: "cycles", component: CyclesView },
       ],

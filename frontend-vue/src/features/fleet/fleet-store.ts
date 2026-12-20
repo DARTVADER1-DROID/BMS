@@ -1,7 +1,7 @@
 import { computed, reactive, readonly } from "vue";
 import { ApiError, api } from "../../services/api/client";
 import type { FleetAction, FleetBattery, FleetRegistration } from "./fleet-types";
-import { isValidFleetId, isValidFleetName } from "./fleet-types";
+import { isValidFleetId, isValidFleetName, validateFleetConfiguration } from "./fleet-types";
 
 const POLL_INTERVAL_MS = 5000;
 const state = reactive({

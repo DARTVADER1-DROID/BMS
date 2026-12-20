@@ -2,13 +2,13 @@ name: BMS browser end-to-end tests
 
 on:
   push:
-    branches: [rewrite/c-backend]
+    branches: [main]
     paths:
       - "backend-c/**"
       - "frontend-vue/**"
       - ".github/workflows/e2e.yml"
   pull_request:
-    branches: [main, feature/bms-fleet-management]
+    branches: [main]
     paths:
       - "backend-c/**"
       - "frontend-vue/**"

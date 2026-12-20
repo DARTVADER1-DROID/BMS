@@ -2,12 +2,12 @@ name: Vue frontend CI
 
 on:
   push:
-    branches: [rewrite/c-backend]
+    branches: [main]
     paths:
       - "frontend-vue/**"
       - ".github/workflows/frontend.yml"
   pull_request:
-    branches: [main, feature/bms-fleet-management]
+    branches: [main]
     paths:
       - "frontend-vue/**"
       - ".github/workflows/frontend.yml"

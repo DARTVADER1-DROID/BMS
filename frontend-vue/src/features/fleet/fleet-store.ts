@@ -16,7 +16,7 @@ const state = reactive({
 let active = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 let controller: AbortController | null = null;
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<void> | null = null;\nlet requestGeneration = 0;
 
 const selected = computed(
   () => state.batteries.find((battery) => battery.id === state.selectedId) ?? null,

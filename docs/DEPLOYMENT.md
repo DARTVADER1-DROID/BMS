@@ -4,56 +4,86 @@
 
 | Component | Render service | Configuration |
 |---|---|---|
-| Vue dashboard | `bms-dashboard-vue` (Static Site) | branch `main`, root `frontend-vue`, publish `dist` |
-| Native C API | `bms-c-api` (Web Service) | deployment ref `rewrite/c-backend`, Docker context `backend-c`, Dockerfile `backend-c/Dockerfile` |
+| Vue dashboard | `bms-dashboard-app` (Node Web Service) | branch `main`, root `frontend-vue`, Node 22, same-origin API proxy, health check `/healthz` |
+| Native C API | `bms-c-api` (Docker Web Service) | deployment ref `rewrite/c-backend`, Docker context `backend-c`, Dockerfile `backend-c/Dockerfile` |
+| Dashboard rollback | `bms-dashboard-vue` (Static Site) | retained during migration; do not remove until the new dashboard has been manually exercised |
 
-The Vue Static Site deploys directly from `main`. The API service uses a deployment-only ref because the current Render service configuration does not expose a branch-edit operation here. GitHub Actions mirrors successful C-backend commits from `main` to that ref; Render auto-deploys it. Do not use the deployment ref for feature development.
+The active dashboard is [https://bms-dashboard-app.onrender.com](https://bms-dashboard-app.onrender.com). The C API is [https://bms-c-api.onrender.com](https://bms-c-api.onrender.com). Both services run in Singapore. Keep the C API at one instance: fleet registry and authentication session state are process-local.
 
-## Dashboard service
+The C API uses a deployment-only Git ref. GitHub Actions mirrors a `main` commit to `rewrite/c-backend` only after the C backend CI succeeds. Do not use that ref for feature development.
 
-The active Vue Static Site is `https://bms-dashboard-vue.onrender.com`:
+## Dashboard web service
+
+Render configuration for `bms-dashboard-app`:
 
 - Repository: `https://github.com/DARTVADER1-DROID/BMS`
-- Branch: `main`
-- Root directory: `frontend-vue`
-- Build command: `npm install --no-audit && npm run build`
-- Publish directory: `dist`
-- Environment variable: `VITE_API_BASE_URL=https://bms-c-api.onrender.com`
+- Branch: `main`; root directory: `frontend-vue`
+- Runtime: Node.js 22; one free-plan instance in Singapore
+- Build: `npm install --global npm@11 && npm install --include=dev --no-audit && npm run build`
+- Start: `NODE_ENV=production npm start`
+- Health check: `/healthz`
+- Automatic deploy: disabled. Trigger a Render deploy of the latest `main` commit manually only after frontend CI has passed and the matching C API is live.
 
-The SPA rewrite is `/* -> /index.html`; it enables direct navigation to `/fleet`, `/diagnostics`, and `/cycles`.
+The build explicitly installs development dependencies because TypeScript/Vue type-checking and Vite are build-time tools. Do not set `NODE_ENV=production` as a Render build environment variable; it can cause npm to omit those dependencies. Production mode is set by the start command.
+
+### Same-origin API proxy
+
+The browser uses relative `/api` requests; do not set `VITE_API_BASE_URL` to the separate API hostname for the active Node dashboard.
+
+- `/api/fleet/*` is forwarded to the C API unchanged.
+- Other `/api/*` routes have the leading `/api` removed. For example, `/api/auth/me` is forwarded as `/auth/me`.
+- Request cookies, authorization and CSRF headers are forwarded. The API's `Set-Cookie` headers are returned to the browser on the dashboard origin.
+- Client-side routes fall back to `index.html`; missing asset paths remain 404 responses.
+- The proxy uses a fixed API origin, HTTPS in production, a bounded request body, an upstream timeout and security response headers.
+
+Required dashboard environment:
+
+- `BMS_API_ORIGIN=https://bms-c-api.onrender.com`
+- `BMS_PROXY_SHARED_SECRET`: a randomly generated secret of 32–128 characters, stored only in Render. It must match the C API's value.
+
+The dashboard proxy overwrites browser-supplied proxy credentials and does not trust browser-supplied `X-Forwarded-For`. It forwards a validated edge client address as `X-BMS-Client-IP`; the C API uses that address for login rate limiting only when the accompanying `X-BMS-Proxy-Token` matches `BMS_PROXY_SHARED_SECRET` using a constant-time comparison. If the secret is rotated, update both Render services to the same new value before deploying either service. Never commit, print or log the secret.
 
 ## C backend service
 
-The active Render Web Service is `https://bms-c-api.onrender.com`:
+The C API is a Render Docker Web Service:
 
 - Repository: `https://github.com/DARTVADER1-DROID/BMS`
-- Deployment ref: `rewrite/c-backend` (automatically synchronized from successful `main` C-backend CI)
-- Runtime: Docker
+- Deployment ref: `rewrite/c-backend`
 - Docker context: `backend-c`
 - Dockerfile: `backend-c/Dockerfile`
-- Instances: one (session implementation is process-local).
+- Instances: one; do not scale horizontally while session and fleet state remain in memory.
 
-Preserve existing secrets. Required environment includes `BMS_AUTH_USERNAME`, `BMS_AUTH_PASSWORD`, `BMS_SESSION_SECRET`, `BMS_DEVICE_TOKEN`, and battery-specific calibration limits. `BMS_CORS_ORIGIN` must equal `https://bms-dashboard-vue.onrender.com`. Never use a wildcard with credentialed CORS or commit/log secrets.
+Preserve the existing configuration and secrets. Required environment includes `BMS_AUTH_USERNAME`, `BMS_AUTH_PASSWORD`, `BMS_SESSION_SECRET`, `BMS_DEVICE_TOKEN`, `BMS_PROXY_SHARED_SECRET`, and the battery-specific calibration limits. Preserve `BMS_ENABLE_CONTROL` in its safe, uncommissioned state until hardware interlocks are commissioned.
 
-## Release procedure
+The CORS origin setting for the retained legacy static dashboard remains `https://bms-dashboard-vue.onrender.com`. The active Node dashboard calls the API server-to-server through the proxy and does not require browser CORS access to the API hostname. Do not use wildcard credentialed CORS.
 
-1. Require C backend CI, Vue frontend CI, and browser E2E against the real C backend to pass before merge.
-2. Merge changes into `main`.
-3. The Vue Static Site auto-deploys changes under `frontend-vue/`. After a successful C backend CI run on `main`, GitHub Actions updates `rewrite/c-backend`; Render auto-deploys the API.
-4. Do not trigger a second manual deploy when auto-deploy has started.
-5. Wait for both Render deploys to become live and verify API `/health`.
-6. Sign in and test direct navigation to `/fleet`, `/diagnostics`, and `/cycles`.
-7. On a non-energized test setup, verify registration/removal, device-authenticated telemetry, and stop behavior.
-8. Keep charge/discharge disabled until physical contactors and independent hardware interlocks are commissioned.
+## CI and release procedure
+
+Required GitHub Actions checks before merge:
+
+1. **Vue frontend CI** — dependency audit, formatting, type-check, unit tests, Node proxy tests and production build.
+2. **C backend CI** — native build, C unit/HTTP integration tests, AddressSanitizer/UndefinedBehaviorSanitizer and HTTP smoke checks.
+3. **BMS browser end-to-end tests** — Playwright against the built Node dashboard server and a real C backend. The suite covers authentication, navigation, logout, fleet registration/removal, mobile layout and commissioned-control flows.
+
+Release sequence:
+
+1. Require all three checks to pass on the pull request, then merge to `main`.
+2. After C backend CI passes on `main`, GitHub Actions synchronizes that commit to `rewrite/c-backend`; Render auto-deploys the API.
+3. Wait until the matching C API deployment is live and its health endpoint responds.
+4. Manually deploy the latest `main` commit to `bms-dashboard-app`. Its Render auto-deploy setting is intentionally off, so do not assume a push deploys it.
+5. Confirm the Render `/healthz` check passes. Then exercise the dashboard in a browser: sign in, refresh a direct route such as `/fleet`, verify authenticated API requests, register and remove a test battery, confirm logout revokes the session, and verify the dashboard works in a second tab.
+6. On a non-energized test setup, verify device-authenticated telemetry and stop behavior. Keep charge/discharge disabled until physical contactors and independent hardware interlocks are commissioned.
+
+The production-proxy regression suite passed in CI against the real C backend before the dashboard release. The initial production deployment was confirmed live by Render and passed its configured `/healthz` health check. Complete the real-user browser acceptance checks above before retiring the retained static dashboard.
 
 ## Rollback
 
-Use each Render service's deploy history to redeploy its previous successful version. Roll back API and dashboard as a compatible pair if their API contracts differ. Verify health and sign-in after rollback. Keep the previous static site `bms-dashboard-xvti` available until the new dashboard passes production verification; suspend it only after that point.
+Keep `bms-dashboard-vue` available during the migration. If the new dashboard fails, direct users back to the retained dashboard and redeploy the last known-good API/dashboard pair from Render deploy history as appropriate. Keep API and frontend versions compatible. Verify health, sign-in and session revocation after a rollback. Do not suspend or delete the old dashboard until the replacement has passed the full browser acceptance procedure.
 
 ## Known operational limits
 
 - Fleet registry capacity is 32 by default and is in-memory. A backend restart clears registrations; re-register devices after restart. It is not durable fleet inventory.
 - Authentication/session state is process-local. Keep one backend instance; do not horizontally scale without shared session signing and revocation state.
 - Device bearer tokens are credentials. Provision each only to its matching device.
-- UI command gating is not a hardware safety system. Independent local protection must de-energize outputs on communication loss, watchdog expiry, sensor fault, or unsafe measurements.
+- The user interface's command gating is not a hardware safety system. Independent local protection must de-energize outputs on communication loss, watchdog expiry, sensor fault or unsafe measurements.
 - SOC/SOH/RUL outputs are provisional estimates and must not be used as safety inputs.

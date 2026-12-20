@@ -4,7 +4,7 @@ Production frontend: Vue 3 + TypeScript + Vite. The native C API is deployed sep
 
 ## Local development
 
-Requires Node.js 20.19+ and npm 10.8+.
+Requires Node.js 22.x and npm 10.8+.
 
 ```sh
 cd frontend-vue
@@ -13,7 +13,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Vite proxies `/api/*` to `VITE_API_PROXY_TARGET`, preserving `/api/fleet/*` and stripping `/api` for legacy single-battery routes.
+Vite proxies `/api/*` to `VITE_API_PROXY_TARGET` for local development, preserving `/api/fleet/*` and stripping `/api` for legacy single-battery routes. In production the Node server provides the same routing on the dashboard's own origin.
 
 ## Quality checks
 
@@ -21,23 +21,34 @@ Vite proxies `/api/*` to `VITE_API_PROXY_TARGET`, preserving `/api/fleet/*` and 
 npm run format:check
 npm run typecheck
 npm test
+npm run test:server
 npm run build
 npm run test:e2e
 ```
 
-The browser E2E suite runs against a real C backend; GitHub Actions builds and starts that backend in CI.
+The browser E2E suite runs against the built Node dashboard server and a real C backend. GitHub Actions builds and starts that backend in CI.
 
 ## Production deployment
 
-The Vue Static Site is `bms-dashboard-vue` on Render, branch `main`, root directory `frontend-vue`, build command `npm install --no-audit && npm run build`, and publish directory `dist`. Set `VITE_API_BASE_URL=https://bms-c-api.onrender.com` and add the SPA rewrite `/* -> /index.html`.
+The active Render dashboard is [bms-dashboard-app](https://bms-dashboard-app.onrender.com), a Node 22 Web Service in Singapore:
 
-The existing C API service deploys from the `rewrite/c-backend` deployment ref. The `deploy-backend-sync.yml` workflow mirrors a successful `main` C-backend CI commit to that ref, which triggers Render auto-deploy. Set `BMS_CORS_ORIGIN` to exactly `https://bms-dashboard-vue.onrender.com`. See [deployment and operations](../docs/DEPLOYMENT.md).
+- Branch `main`; root directory `frontend-vue`.
+- Build: `npm install --global npm@11 && npm install --include=dev --no-audit && npm run build`.
+- Start: `NODE_ENV=production npm start`.
+- Health check: `/healthz`.
+- Automatic deploy is disabled. Manually deploy the latest `main` commit after frontend CI passes and the matching C API deployment is live.
+
+Set `BMS_API_ORIGIN=https://bms-c-api.onrender.com` and `BMS_PROXY_SHARED_SECRET` in Render. The same shared secret must be configured on the C API. Never put it in source control or expose it in logs. Leave `VITE_API_BASE_URL` unset for the active dashboard; browser API calls must remain same-origin.
+
+The Node proxy preserves `/api/fleet/*), strips `/api` for legacy routes, and forwards session/CSRF cookies. Client-side routes fall back to `index.html`, while missing assets return 404. See [deployment and operations](../docs/DEPLOYMENT.md) for secret rotation, release checks and rollback.
+
+The previous `bms-dashboard-vue` Static Site is retained during migration as a fallback; do not remove it until browser acceptance on the new dashboard is complete.
 
 ## Fleet management
 
 The authenticated landing page is the fleet dashboard. Fleet mutations require the dashboard session and CSRF token. Device tokens are generated with Web Crypto, shown once, and never stored in browser storage; provision each token securely to its matching device.
 
-Charge/discharge require online, safe, commissioned, and idle state; the backend revalidates every command. Fleet registration is in-memory (capacity 32 by default) and is cleared when the C backend restarts. The fleet view is lazy-loaded and uses one sequential five-second snapshot poll; polling stops and stale requests are aborted when leaving the route. The single-battery dashboard remains available separately.
+Charge/discharge require online, safe, commissioned and idle state; the backend revalidates every command. Fleet registration is in-memory (capacity 32 by default) and is cleared when the C backend restarts. The fleet view is lazy-loaded and uses one sequential five-second snapshot poll; polling stops and stale requests are aborted when leaving the route. Mutation refreshes invalidate older poll results so a stale snapshot cannot overwrite a registration or removal. The single-battery dashboard remains available separately.
 
 ## API compatibility
 

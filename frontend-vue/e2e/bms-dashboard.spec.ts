@@ -108,6 +108,9 @@ test("registers and removes a fleet battery without persisting its one-time toke
   const response = await registration;
   expect(response.status()).toBe(201);
   await expect(page.getByText("Battery registered. Save this device token now.")).toBeVisible();
+  await page.getByRole("link", { name: "Single battery" }).click();
+  await expect(page.getByRole("heading", { name: "Fleet management" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Finish registration and save the one-time device token");
   const token = await page.locator(".token-reveal code").textContent();
   expect(token).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole("button", { name: "I've saved it" }).click();
@@ -121,4 +124,16 @@ test("registers and removes a fleet battery without persisting its one-time toke
   const removed = await removal;
   expect(removed.status()).toBe(200);
   await expect(page.getByText("Your fleet is empty")).toBeVisible();
+});
+
+test("keeps the fleet interface usable on a narrow mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page);
+  await expect(page.getByRole("heading", { name: "Fleet management" })).toBeVisible();
+  await page.getByRole("button", { name: /Register first battery/ }).click();
+  await expect(page.getByLabel("Battery ID")).toBeVisible();
+  const horizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(horizontalOverflow, "fleet layout must not overflow a 375px viewport").toBe(false);
 });

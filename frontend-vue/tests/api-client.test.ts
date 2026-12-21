@@ -18,6 +18,27 @@ describe("API client", () => {
     expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("test-token");
     vi.unstubAllGlobals();
   });
+  it("uses the CSRF token returned by login when the API cookie is cross-origin", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ authenticated: true, username: "operator", csrf_token: "a".repeat(64) }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"message":"registered"}', { status: 201 }));
+    const client = createApiClient("https://api.example.test/api", fetchMock as unknown as typeof fetch);
+    await client.login("operator", "secret");
+    await client.fleetRegister({ id: "pack-1", name: "Pack 1", device_token: "b".repeat(64), voltage_min: 2.5, voltage_max: 4.3, current_min: -5, current_max: 5, temperature_min: 0, temperature_max: 60, soc_voltage_min: 2.5, soc_voltage_max: 4.2, rated_useful_life: 1000, control_enabled: false });
+    const [url, options] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toBe("https://api.example.test/api/fleet/batteries");
+    expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("a".repeat(64));
+  });
+  it("restores the CSRF token from the authenticated session response", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ username: "operator", csrf_token: "c".repeat(64) }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('{"message":"accepted"}', { status: 200 }));
+    const client = createApiClient("https://api.example.test/api", fetchMock as unknown as typeof fetch);
+    await client.session();
+    await client.fleetRemove("pack-1");
+    const options = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("c".repeat(64));
+  });
   it("does not add CSRF to login requests", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{"authenticated":true}', { status: 200 }));
     const client = createApiClient("/api", fetchMock as unknown as typeof fetch);

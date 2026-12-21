@@ -632,6 +632,24 @@ bool auth_validate_request(struct MHD_Connection *connection)
     return auth_read_session(connection, username, sizeof(username));
 }
 
+bool auth_read_csrf_token(struct MHD_Connection *connection, char *token, size_t token_size)
+{
+    if (token == NULL || token_size < AUTH_HEX_SIZE
+        || !auth_validate_request(connection)
+        || !read_cookie(connection, AUTH_CSRF_COOKIE_NAME, token, token_size)
+        || strlen(token) != 64) {
+        if (token != NULL && token_size > 0) OPENSSL_cleanse(token, token_size);
+        return false;
+    }
+    for (size_t i = 0; i < 64; i++) {
+        if (!isxdigit((unsigned char)token[i])) {
+            OPENSSL_cleanse(token, token_size);
+            return false;
+        }
+    }
+    return true;
+}
+
 bool auth_validate_csrf(struct MHD_Connection *connection)
 {
     char cookie_token[AUTH_HEX_SIZE];

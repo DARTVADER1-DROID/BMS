@@ -37,20 +37,14 @@ export function readCsrfCookie(cookieString: string): string {
   }
 }
 
-export function createApiClient(
-  baseUrl: string,
-  fetchImplementation: typeof fetch = fetch,
-) {
+export function createApiClient(baseUrl: string, fetchImplementation: typeof fetch = fetch) {
   const base = baseUrl.replace(/\/$/, '');
   let csrfToken = '';
 
   function rememberCsrfToken(payload: unknown): void {
     if (payload && typeof payload === 'object' && 'csrf_token' in payload) {
       const candidate = (payload as { csrf_token?: unknown }).csrf_token;
-      if (
-        typeof candidate === 'string' &&
-        /^[a-f0-9]{64}$/i.test(candidate)
-      ) {
+      if (typeof candidate === 'string' && /^[a-f0-9]{64}$/i.test(candidate)) {
         csrfToken = candidate;
       }
     }
@@ -68,18 +62,12 @@ export function createApiClient(
       headers.set('Content-Type', 'application/json');
     }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !isLogin) {
-      const cookieToken =
-        typeof document === 'undefined'
-          ? ''
-          : readCsrfCookie(document.cookie);
+      const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
       const csrf = csrfToken || cookieToken;
       if (csrf) headers.set('X-CSRF-Token', csrf);
     }
 
-    const requestUrl =
-      fleetRoute && base.endsWith('/api')
-        ? base.slice(0, -4) + path
-        : base + path;
+    const requestUrl = fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
     const response = await fetchImplementation(requestUrl, {
       ...options,
       method,
@@ -87,11 +75,7 @@ export function createApiClient(
       credentials: 'include',
     });
     if (response.status === 401 && !isLogin) csrfToken = '';
-    if (
-      response.status === 401 &&
-      !isLogin &&
-      typeof window !== 'undefined'
-    ) {
+    if (response.status === 401 && !isLogin && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('bms:unauthorized'));
     }
     if (!response.ok) {

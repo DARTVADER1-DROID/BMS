@@ -37,6 +37,7 @@ export interface LoginResponse {
 }
 export interface SessionResponse {
   username: string;
+  csrf_token?: string;
 }
 
 export interface FleetBatteryResponse {

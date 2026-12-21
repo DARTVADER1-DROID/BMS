@@ -37,6 +37,27 @@ test('protects dashboard routes and rejects invalid credentials', async ({ page 
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
+test('restores the authenticated session after reload and in a second tab', async ({
+  browser,
+  page,
+}) => {
+  await signIn(page);
+
+  await page.goto('/fleet');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Fleet management' })).toBeVisible();
+
+  const secondPage = await page.context().newPage();
+  try {
+    await secondPage.goto('/fleet');
+    await expect(secondPage.getByRole('heading', { name: 'Fleet management' })).toBeVisible();
+    await secondPage.reload();
+    await expect(secondPage.getByRole('heading', { name: 'Fleet management' })).toBeVisible();
+  } finally {
+    await secondPage.close();
+  }
+});
+
 test('authenticates and renders live telemetry from the C backend', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'Single battery' }).click();

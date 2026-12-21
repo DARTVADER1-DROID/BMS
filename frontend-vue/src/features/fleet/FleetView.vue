@@ -371,14 +371,6 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
     </p>
     <button class="button button-secondary" type="button" @click="fleet.refresh">Retry</button>
   </section>
-  <section v-else-if="state.error && state.batteries.length === 0" class="panel fleet-empty">
-    <p class="eyebrow">FLEET UNAVAILABLE</p>
-    <h2>Unable to load fleet data</h2>
-    <p class="muted">
-      The fleet endpoint did not return a valid snapshot. Check the connection and retry.
-    </p>
-    <button class="button button-secondary" type="button" @click="fleet.refresh">Retry</button>
-  </section>
   <section v-else-if="state.batteries.length === 0" class="panel fleet-empty">
     <p class="eyebrow">NO REGISTERED PACKS</p>
     <h2>Your fleet is empty</h2>

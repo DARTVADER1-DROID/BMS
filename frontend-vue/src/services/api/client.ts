@@ -37,7 +37,10 @@ export function readCsrfCookie(cookieString: string): string {
   }
 }
 
-export function createApiClient(baseUrl: string, fetchImplementation: typeof fetch = fetch) {
+export function createApiClient(
+  baseUrl: string,
+  fetchImplementation: typeof fetch = fetch,
+) {
   const base = baseUrl.replace(/\/$/, '');
   let csrfToken = '';
 
@@ -65,13 +68,18 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       headers.set('Content-Type', 'application/json');
     }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !isLogin) {
-      const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
+      const cookieToken =
+        typeof document === 'undefined'
+          ? ''
+          : readCsrfCookie(document.cookie);
       const csrf = csrfToken || cookieToken;
       if (csrf) headers.set('X-CSRF-Token', csrf);
     }
 
     const requestUrl =
-      fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
+      fleetRoute && base.endsWith('/api')
+        ? base.slice(0, -4) + path
+        : base + path;
     const response = await fetchImplementation(requestUrl, {
       ...options,
       method,
@@ -85,7 +93,10 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     if (!response.ok) {
       let message = `Request failed (HTTP ${response.status})`;
       try {
-        const payload = (await response.json()) as { error?: string; message?: string };
+        const payload = (await response.json()) as {
+          error?: string;
+          message?: string;
+        };
         message = payload.message || payload.error || message;
       } catch {
         /* Non-JSON error response. */
@@ -108,7 +119,9 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     session: () => request<SessionResponse>('/auth/me'),
     logout: async () => {
       try {
-        return await request<{ authenticated: false }>('/auth/logout', { method: 'POST' });
+        return await request<{ authenticated: false }>('/auth/logout', {
+          method: 'POST',
+        });
       } finally {
         csrfToken = '';
       }

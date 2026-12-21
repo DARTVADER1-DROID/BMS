@@ -39,6 +39,7 @@ export function readCsrfCookie(cookieString: string): string {
 
 export function createApiClient(baseUrl: string, fetchImplementation: typeof fetch = fetch) {
   const base = baseUrl.replace(/\/$/, '');
+  // The API cookie is host-only; retain its JSON token in memory across API calls.
   let csrfToken = '';
 
   function rememberCsrfToken(payload: unknown): void {

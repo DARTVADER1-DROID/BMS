@@ -39,6 +39,14 @@ export function readCsrfCookie(cookieString: string): string {
 
 export function createApiClient(baseUrl: string, fetchImplementation: typeof fetch = fetch) {
   const base = baseUrl.replace(/\/$/, '');
+  let csrfToken = '';
+
+  function rememberCsrfToken(payload: unknown): void {
+    if (payload && typeof payload === 'object' && 'csrf_token' in payload) {
+      const candidate = (payload as { csrf_token?: unknown }).csrf_token;
+      if (typeof candidate === 'string' && /^[a-f0-9]{64}$/i.test(candidate)) csrfToken = candidate;
+    }
+  }
 
   async function request<T>(
     path: string,
@@ -52,7 +60,8 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       headers.set('Content-Type', 'application/json');
     }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !isLogin) {
-      const csrf = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
+      const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
+      const csrf = csrfToken || cookieToken;
       if (csrf) headers.set('X-CSRF-Token', csrf);
     }
 
@@ -63,6 +72,7 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       headers,
       credentials: 'include',
     });
+    if (response.status === 401 && !isLogin) csrfToken = '';
     if (response.status === 401 && !isLogin && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('bms:unauthorized'));
     }
@@ -77,7 +87,9 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       throw new ApiError(message, response.status);
     }
     if (response.status === 204) return undefined as T;
-    return (await response.json()) as T;
+    const payload = (await response.json()) as T;
+    rememberCsrfToken(payload);
+    return payload;
   }
 
   return {
@@ -88,7 +100,10 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
         body: JSON.stringify({ username, password }),
       }),
     session: () => request<SessionResponse>('/auth/me'),
-    logout: () => request<{ authenticated: false }>('/auth/logout', { method: 'POST' }),
+    logout: async () => {
+      try { return await request<{ authenticated: false }>('/auth/logout', { method: 'POST' }); }
+      finally { csrfToken = ''; }
+    },
     telemetry: () => request<TelemetryResponse>('/data'),
     state: () => request<StateResponse>('/state'),
     hardware: () => request<HardwareResponse>('/hardware_connection'),

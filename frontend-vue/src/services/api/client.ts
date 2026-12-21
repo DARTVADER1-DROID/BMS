@@ -87,7 +87,11 @@ export function createApiClient(
       credentials: 'include',
     });
     if (response.status === 401 && !isLogin) csrfToken = '';
-    if (response.status === 401 && !isLogin && typeof window !== 'undefined') {
+    if (
+      response.status === 401 &&
+      !isLogin &&
+      typeof window !== 'undefined'
+    ) {
       window.dispatchEvent(new Event('bms:unauthorized'));
     }
     if (!response.ok) {

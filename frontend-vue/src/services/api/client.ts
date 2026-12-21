@@ -44,7 +44,12 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
   function rememberCsrfToken(payload: unknown): void {
     if (payload && typeof payload === 'object' && 'csrf_token' in payload) {
       const candidate = (payload as { csrf_token?: unknown }).csrf_token;
-      if (typeof candidate === 'string' && /^[a-f0-9]{64}$/i.test(candidate)) csrfToken = candidate;
+      if (
+        typeof candidate === 'string' &&
+        /^[a-f0-9]{64}$/i.test(candidate)
+      ) {
+        csrfToken = candidate;
+      }
     }
   }
 
@@ -65,7 +70,8 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       if (csrf) headers.set('X-CSRF-Token', csrf);
     }
 
-    const requestUrl = fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
+    const requestUrl =
+      fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
     const response = await fetchImplementation(requestUrl, {
       ...options,
       method,
@@ -101,8 +107,11 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       }),
     session: () => request<SessionResponse>('/auth/me'),
     logout: async () => {
-      try { return await request<{ authenticated: false }>('/auth/logout', { method: 'POST' }); }
-      finally { csrfToken = ''; }
+      try {
+        return await request<{ authenticated: false }>('/auth/logout', { method: 'POST' });
+      } finally {
+        csrfToken = '';
+      }
     },
     telemetry: () => request<TelemetryResponse>('/data'),
     state: () => request<StateResponse>('/state'),

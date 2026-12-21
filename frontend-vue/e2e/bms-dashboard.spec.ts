@@ -37,10 +37,7 @@ test('protects dashboard routes and rejects invalid credentials', async ({ page 
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
-test('restores the authenticated session after reload and in a second tab', async ({
-  browser,
-  page,
-}) => {
+test('restores the authenticated session after reload and in a second tab', async ({ page }) => {
   await signIn(page);
 
   await page.goto('/fleet');

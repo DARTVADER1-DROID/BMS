@@ -1,0 +1,32 @@
+name: One-time client formatter
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/format-client-once.yml
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Format and commit exact Prettier output
+        run: |
+          cd frontend-vue
+          npm ci
+          npx prettier --write src/services/api/client.ts
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/format-client-once.yml
+          git add frontend-vue/src/services/api/client.ts
+          git commit -m "Apply Prettier formatting to API client"
+          git push origin HEAD:main

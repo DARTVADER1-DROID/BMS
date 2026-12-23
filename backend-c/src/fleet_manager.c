@@ -234,9 +234,21 @@ FleetResult fleet_register(
         return FLEET_ERR_INVALID;
     }
 
-    if (!cycle_counter_init(&entry->cycle_counter, config->rated_capacity_ah, 0U, 0.0)
-        || !cycle_store_load(&fleet->cycle_store, id, &entry->cycle_counter)
-        || fabs(entry->cycle_counter.rated_capacity_ah - config->rated_capacity_ah) > 1e-9) {
+    if (!cycle_counter_init(&entry->cycle_counter, config->rated_capacity_ah, 0U, 0.0)) {
+        pthread_mutex_destroy(&entry->telemetry_lock);
+        OPENSSL_cleanse(entry, sizeof(*entry));
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_INVALID;
+    }
+    if (!cycle_store_load(&fleet->cycle_store, id, &entry->cycle_counter)) {
+        pthread_mutex_destroy(&entry->telemetry_lock);
+        OPENSSL_cleanse(entry, sizeof(*entry));
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_STORAGE;
+    }
+    if (fabs(entry->cycle_counter.rated_capacity_ah - config->rated_capacity_ah) > 1e-9) {
         pthread_mutex_destroy(&entry->telemetry_lock);
         OPENSSL_cleanse(entry, sizeof(*entry));
         pthread_rwlock_unlock(&fleet->lock);
@@ -342,14 +354,15 @@ FleetResult fleet_update_telemetry(
             BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
         result = FLEET_ERR_INVALID;
     } else {
+        const bool sample_safe = bms_is_safe(&entry->bms);
         CycleCounterResult counter_result = cycle_counter_add_sample(
-            &entry->cycle_counter, current, received_at, true,
+            &entry->cycle_counter, current, received_at, sample_safe,
             BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
         entry->last_sequence = sequence;
         entry->has_sequence = true;
-        if ((counter_result == CYCLE_COUNTER_OK
-             || counter_result == CYCLE_COUNTER_TIME_GAP)
-            && entry->cycle_counter.completed_cycles <= 1000000000ULL) {
+        if (counter_result == CYCLE_COUNTER_OK
+            || counter_result == CYCLE_COUNTER_TIME_GAP
+            || counter_result == CYCLE_COUNTER_INVALID_SAMPLE) {
             pthread_mutex_lock(&entry->bms.lock);
             entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
             pthread_mutex_unlock(&entry->bms.lock);
@@ -357,7 +370,7 @@ FleetResult fleet_update_telemetry(
                 &fleet->cycle_store, id, &entry->cycle_counter)
                 ? FLEET_OK : FLEET_ERR_STORAGE;
         } else {
-            result = FLEET_ERR_STORAGE;
+            result = FLEET_ERR_INVALID;
         }
     }
 

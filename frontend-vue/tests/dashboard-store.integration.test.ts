@@ -26,6 +26,9 @@ const snapshot = {
   temperature: 28,
   last_seen: 12,
   cycle_count: 12,
+  rated_capacity_ah: 10,
+  accumulated_discharge_ah: 2.5,
+  equivalent_full_cycles: 12.25,
   soc: 75,
   soh: 92,
   rul: 180,
@@ -133,7 +136,7 @@ describe('selected battery dashboard store', () => {
     const store = await loadStore();
     store.startPolling();
     await vi.advanceTimersByTimeAsync(0);
-    expect(api.fleetGet).toHaveBeenCalledTimes(2);
+    expect(api.fleetGet).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1000);
     expect(api.fleetGet).toHaveBeenCalledTimes(2);
     store.stopPolling();
@@ -147,6 +150,6 @@ describe('selected battery dashboard store', () => {
     await expect(store.runCommand('stop')).resolves.toBe('stop command accepted');
 
     expect(api.fleetControl).toHaveBeenCalledWith('pack-1', 'stop');
-    expect(api.fleetGet).toHaveBeenCalledTimes(1);
+    expect(api.fleetGet).toHaveBeenCalledTimes(2);
   });
 });

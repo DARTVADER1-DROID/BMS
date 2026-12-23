@@ -79,6 +79,7 @@ typedef struct {
     double temperature;
     double last_seen;
     int64_t cycle_count;
+    int64_t last_seen_unix;
     double rated_capacity_ah;
     double accumulated_discharge_ah;
     double equivalent_full_cycles;

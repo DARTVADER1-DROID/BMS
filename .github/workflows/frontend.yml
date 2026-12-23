@@ -32,8 +32,6 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
-          npx prettier --write e2e/bms-dashboard.spec.ts
-          cat e2e/bms-dashboard.spec.ts
           npx prettier --check \
             README.md \
             e2e/bms-dashboard.spec.ts \

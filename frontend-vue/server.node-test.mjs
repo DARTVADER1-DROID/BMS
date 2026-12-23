@@ -133,7 +133,6 @@ test('rejects unsafe production proxy configuration', () => {
   fs.rmSync(distDir, { recursive: true, force: true });
 });
 
-
 test('forwards PUT and PATCH requests to the API upstream', async () => {
   const distDir = createDist();
   const methods = [];

@@ -34,9 +34,11 @@ RUN apt-get update \
     && useradd --system --gid bms --home-dir /nonexistent --shell /usr/sbin/nologin bms
 
 WORKDIR /app
+RUN mkdir -p /var/lib/bms && chown bms:bms /var/lib/bms
 COPY --from=build /src/build/bms-server /usr/local/bin/bms-server
 
 ENV PORT=8080
+ENV BMS_DATA_DIR=/var/lib/bms
 EXPOSE 8080
 
 USER bms

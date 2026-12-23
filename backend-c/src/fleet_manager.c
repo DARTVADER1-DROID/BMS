@@ -379,6 +379,74 @@ FleetResult fleet_update_telemetry(
     return result;
 }
 
+FleetResult fleet_reset_cycles(
+    BmsFleetManager *fleet,
+    const char *id,
+    const char *actor)
+{
+    if (fleet == NULL || !fleet->initialized
+        || !text_valid(id, BMS_FLEET_ID_MAX, false)
+        || !text_valid(actor, 128U, true)) {
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    BmsFleetEntry *entry = find_entry(fleet, id);
+    if (entry == NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_NOT_FOUND;
+    }
+
+    pthread_mutex_lock(&entry->telemetry_lock);
+    const CycleCounter previous = entry->cycle_counter;
+
+    if (!cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor, "requested",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah)) {
+        pthread_mutex_unlock(&entry->telemetry_lock);
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_STORAGE;
+    }
+
+    cycle_counter_reset(&entry->cycle_counter);
+    if (!cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter)) {
+        entry->cycle_counter = previous;
+        (void)cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor, "failed",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah);
+        pthread_mutex_unlock(&entry->telemetry_lock);
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_STORAGE;
+    }
+
+    if (!cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor, "completed",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah)) {
+        entry->cycle_counter = previous;
+        const bool restored = cycle_store_save(
+            &fleet->cycle_store, id, &entry->cycle_counter);
+        (void)cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor,
+            restored ? "rolled_back" : "rollback_failed",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah);
+        pthread_mutex_unlock(&entry->telemetry_lock);
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_STORAGE;
+    }
+
+    pthread_mutex_lock(&entry->bms.lock);
+    entry->bms.cycle_count = 0;
+    pthread_mutex_unlock(&entry->bms.lock);
+
+    pthread_mutex_unlock(&entry->telemetry_lock);
+    pthread_rwlock_unlock(&fleet->lock);
+    return FLEET_OK;
+}
+
 FleetResult fleet_control(BmsFleetManager *fleet, const char *id, BmsState state)
 {
     if (fleet == NULL || !fleet->initialized ||

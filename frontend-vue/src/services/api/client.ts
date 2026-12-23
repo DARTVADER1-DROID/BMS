@@ -27,8 +27,7 @@ export function readCsrfCookie(cookieString: string): string {
     .find((part) => part.startsWith('__Host-bms_csrf='));
   if (!entry) return '';
   try {
-    const value = decodeURIComponent(entry.slice('__Host-bms_csrf='.length));
-    return value;
+    return decodeURIComponent(entry.slice('__Host-bms_csrf='.length));
   } catch {
     return '';
   }
@@ -121,21 +120,31 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
           cache: 'no-store',
           headers: { Accept: 'application/json' },
         });
-        const payload = await responsePayload(response) as { csrf_token?: unknown } | undefined;
+        const payload = (await responsePayload(response)) as
+          | { csrf_token?: unknown; error?: unknown; message?: unknown }
+          | undefined;
+
         if (response.ok) {
-          if (!payload || typeof payload.csrf_token !== 'string' || !CSRF_TOKEN_PATTERN.test(payload.csrf_token)) {
-            throw new ApiError('The CSRF endpoint returned an invalid token.', response.status, 'invalid_csrf_token');
+          if (
+            !payload ||
+            typeof payload.csrf_token !== 'string' ||
+            !CSRF_TOKEN_PATTERN.test(payload.csrf_token)
+          ) {
+            throw new ApiError(
+              'The CSRF endpoint returned an invalid token.',
+              response.status,
+              'invalid_csrf_token',
+            );
           }
           csrfToken = payload.csrf_token;
           storeCsrfToken(csrfToken);
           return csrfToken;
         }
-        const code = payload && typeof payload === 'object' && 'error' in payload
-          ? String((payload as { error?: unknown }).error || '')
-          : '';
+
+        const code = payload && typeof payload.error === 'string' ? payload.error : '';
         const error = new ApiError(
-          payload && typeof payload === 'object' && 'message' in payload
-            ? String((payload as { message?: unknown }).message || `CSRF token request failed (HTTP ${response.status})`)
+          payload && typeof payload.message === 'string'
+            ? payload.message
             : `CSRF token request failed (HTTP ${response.status})`,
           response.status,
           code,
@@ -144,16 +153,26 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
         if (response.status < 500 && response.status !== 429) throw error;
         lastError = error;
       } catch (error) {
-        if (error instanceof ApiError && error.status < 500 && error.status !== 429) throw error;
+        if (error instanceof ApiError && error.status < 500 && error.status !== 429) {
+          throw error;
+        }
         lastError = error;
       }
+
       if (attempt + 1 < TOKEN_ENDPOINT_RETRIES) {
-        await new Promise((resolve) => setTimeout(resolve, TOKEN_RETRY_BASE_DELAY_MS * 2 ** attempt));
+        await new Promise((resolve) =>
+          setTimeout(resolve, TOKEN_RETRY_BASE_DELAY_MS * 2 ** attempt),
+        );
       }
     }
+
     throw lastError instanceof Error
       ? lastError
-      : new ApiError('Unable to acquire a CSRF token after bounded retries.', 0, 'csrf_token_unavailable');
+      : new ApiError(
+          'Unable to acquire a CSRF token after bounded retries.',
+          0,
+          'csrf_token_unavailable',
+        );
   }
 
   function refreshCsrfToken(): Promise<string> {
@@ -181,13 +200,16 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     }
     if (isMutation && !isLogin) {
       const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
-      const token = csrfToken || readStoredCsrfToken() || cookieToken || await refreshCsrfToken();
+      const token =
+        csrfToken ||
+        readStoredCsrfToken() ||
+        cookieToken ||
+        (await refreshCsrfToken());
       headers.set(CSRF_HEADER, token);
     }
 
-    const requestUrl = fleetRoute && base.endsWith('/api')
-      ? base.slice(0, -4) + path
-      : base + path;
+    const requestUrl =
+      fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
     const response = await fetchImplementation(requestUrl, {
       ...options,
       method,
@@ -214,16 +236,22 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
         return request<T>(path, { ...options, headers: retryHeaders }, fleetRoute, false);
       }
 
-      const body = payload && typeof payload === 'object'
-        ? payload as { error?: unknown; code?: unknown; message?: unknown }
-        : {};
+      const body =
+        payload && typeof payload === 'object'
+          ? (payload as { error?: unknown; code?: unknown; message?: unknown })
+          : {};
       throw new ApiError(
-        typeof body.message === 'string' ? body.message
-          : typeof body.error === 'string' ? body.error
+        typeof body.message === 'string'
+          ? body.message
+          : typeof body.error === 'string'
+            ? body.error
             : `Request failed (HTTP ${response.status})`,
         response.status,
-        typeof body.code === 'string' ? body.code
-          : typeof body.error === 'string' ? body.error : '',
+        typeof body.code === 'string'
+          ? body.code
+          : typeof body.error === 'string'
+            ? body.error
+            : '',
       );
     }
 

@@ -54,7 +54,7 @@ function metric(value: number, digits = 3): string {
         <dl class="details-list">
           <div><dt>Battery ID</dt><dd>{{ state.batteryId }}</dd></div>
           <div><dt>Rated capacity</dt><dd>{{ metric(state.ratedCapacityAh, 3) }} Ah</dd></div>
-          <div><dt>Fractional progress</dt><dd>{{ metric(state.accumulatedDischargeAh, 4 }} / {{ metric(state.ratedCapacityAh, 3) }} Ah</dd></div>
+          <div><dt>Fractional progress</dt><dd>{{ metric(state.accumulatedDischargeAh, 4) }} / {{ metric(state.ratedCapacityAh, 3) }} Ah</dd></div>
           <div><dt>Hardware status</dt><dd>{{ state.hardwareConnected ? 'Online' : 'Offline' }}</dd></div>
         </dl>
       </article>

@@ -15,15 +15,11 @@ on:
 jobs:
   frontend:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: frontend-vue
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -64,13 +60,19 @@ jobs:
             tests/dashboard-store.integration.test.ts \
             tests/fleet-types.test.ts \
             vite.config.ts
-          git add README.md e2e/bms-dashboard.spec.ts package.json playwright.config.ts server.mjs server.node-test.mjs tests/fleet-store.integration.test.ts src/app/router.ts src/features/dashboard/DashboardLayout.vue src/features/dashboard/DashboardView.vue src/features/dashboard/dashboard-store.ts src/features/diagnostics/DiagnosticsView.vue src/features/cycles/CyclesView.vue src/features/fleet/FleetView.vue src/features/fleet/fleet-store.ts src/features/fleet/fleet-types.ts src/services/api/client.ts src/services/api/contracts.ts src/styles.css tests/api-integration.test.ts tests/dashboard-store.integration.test.ts tests/fleet-types.test.ts vite.config.ts
-          if ! git diff --cached --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "style: format BMS frontend implementation"
-            git push origin "HEAD:${{ github.head_ref }}"
-          fi
+          for file in \
+            src/features/dashboard/DashboardView.vue \
+            src/features/dashboard/dashboard-store.ts \
+            src/features/fleet/FleetView.vue \
+            src/features/fleet/fleet-store.ts \
+            src/services/api/client.ts \
+            tests/dashboard-store.integration.test.ts \
+            src/features/diagnostics/DiagnosticsView.vue \
+            src/features/cycles/CyclesView.vue; do
+            echo "FORMAT_OUTPUT_START:$file"
+            cat "$file"
+            echo "FORMAT_OUTPUT_END:$file"
+          done
           npx prettier --check \
             README.md e2e/bms-dashboard.spec.ts package.json playwright.config.ts server.mjs server.node-test.mjs tests/fleet-store.integration.test.ts src/app/router.ts src/features/dashboard/DashboardLayout.vue src/features/dashboard/DashboardView.vue src/features/dashboard/dashboard-store.ts src/features/diagnostics/DiagnosticsView.vue src/features/cycles/CyclesView.vue src/features/fleet/FleetView.vue src/features/fleet/fleet-store.ts src/features/fleet/fleet-types.ts src/services/api/client.ts src/services/api/contracts.ts src/styles.css tests/api-integration.test.ts tests/dashboard-store.integration.test.ts tests/fleet-types.test.ts vite.config.ts
 

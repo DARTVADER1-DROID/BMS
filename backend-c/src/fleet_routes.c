@@ -60,6 +60,13 @@ static void add_snapshot(cJSON *json, const BmsFleetSnapshot *snapshot)
     cJSON_AddNumberToObject(json, "temperature", snapshot->temperature);
     cJSON_AddNumberToObject(json, "last_seen", snapshot->last_seen);
     cJSON_AddNumberToObject(json, "cycle_count", (double)snapshot->cycle_count);
+    if (isfinite(snapshot->soc)) cJSON_AddNumberToObject(json, "soc", snapshot->soc);
+    else cJSON_AddNullToObject(json, "soc");
+    if (isfinite(snapshot->soh)) cJSON_AddNumberToObject(json, "soh", snapshot->soh);
+    else cJSON_AddNullToObject(json, "soh");
+    if (isfinite(snapshot->rul)) cJSON_AddNumberToObject(json, "rul", snapshot->rul);
+    else cJSON_AddNullToObject(json, "rul");
+    cJSON_AddStringToObject(json, "warning", snapshot->warning);
 }
 
 static enum MHD_Result handle_register(

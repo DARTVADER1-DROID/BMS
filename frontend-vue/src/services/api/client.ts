@@ -200,16 +200,11 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     }
     if (isMutation && !isLogin) {
       const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
-      const token =
-        csrfToken ||
-        readStoredCsrfToken() ||
-        cookieToken ||
-        (await refreshCsrfToken());
+      const token = csrfToken || readStoredCsrfToken() || cookieToken || (await refreshCsrfToken());
       headers.set(CSRF_HEADER, token);
     }
 
-    const requestUrl =
-      fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
+    const requestUrl = fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
     const response = await fetchImplementation(requestUrl, {
       ...options,
       method,

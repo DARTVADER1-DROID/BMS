@@ -18,6 +18,9 @@ const state = reactive({
   soh: null as number | null,
   rul: null as number | null,
   cycleCount: 0,
+  equivalentFullCycles: 0,
+  accumulatedDischargeAh: 0,
+  ratedCapacityAh: 0,
   warnings: [] as string[],
   voltageHistory: [] as number[],
   currentHistory: [] as number[],
@@ -49,6 +52,9 @@ function clearBatteryContext(): void {
   state.soh = null;
   state.rul = null;
   state.cycleCount = 0;
+  state.equivalentFullCycles = 0;
+  state.accumulatedDischargeAh = 0;
+  state.ratedCapacityAh = 0;
   state.warnings = [];
   state.voltageHistory = [];
   state.currentHistory = [];
@@ -77,6 +83,9 @@ function mapSnapshot(snapshot: FleetBatteryResponse): void {
   state.soh = snapshot.soh ?? null;
   state.rul = snapshot.rul ?? null;
   state.cycleCount = snapshot.cycle_count;
+  state.equivalentFullCycles = snapshot.equivalent_full_cycles;
+  state.accumulatedDischargeAh = snapshot.accumulated_discharge_ah;
+  state.ratedCapacityAh = snapshot.rated_capacity_ah;
   state.warnings = [
     ...(snapshot.warning ? [snapshot.warning] : []),
     ...(!snapshot.safe && !snapshot.warning ? ['Battery safety interlock is active.'] : []),

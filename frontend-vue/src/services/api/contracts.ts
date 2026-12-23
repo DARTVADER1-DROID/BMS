@@ -52,6 +52,9 @@ export interface FleetBatteryResponse {
   temperature: number;
   last_seen: number;
   cycle_count: number;
+  rated_capacity_ah: number;
+  accumulated_discharge_ah: number;
+  equivalent_full_cycles: number;
   soc?: number | null;
   soh?: number | null;
   rul?: number | null;
@@ -74,6 +77,7 @@ export interface FleetRegistrationRequest {
   soc_voltage_min: number;
   soc_voltage_max: number;
   rated_useful_life: number;
+  rated_capacity_ah: number;
   control_enabled: boolean;
 }
 export interface FleetMutationResponse {

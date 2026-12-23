@@ -363,9 +363,21 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         self.assertEqual(fleet.get("count"), 0)
 
     def test_fleet_snapshot_calculates_and_resets_persistent_efc(self):
+        status, login, headers = self.request(
+            "POST",
+            "/auth/login",
+            {"username": USERNAME, "password": PASSWORD},
+        )
+        self.assertEqual(status, 200)
+        session_cookie = next(
+            cookie.split(";", 1)[0]
+            for cookie in headers.get_all("Set-Cookie", [])
+            if cookie.startswith("__Host-bms_session=")
+        )
+        csrf_token = login["csrf_token"]
         dashboard = {
-            **self.dashboard_headers(),
-            "X-CSRF-Token": self.csrf_token,
+            "Cookie": f"{session_cookie}; __Host-bms_csrf={csrf_token}",
+            "X-CSRF-Token": csrf_token,
         }
         device_token = "f" * 64
         registration = {
@@ -408,7 +420,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, snapshot, _ = self.request(
             "GET",
             "/api/fleet/batteries/efc-pack-01",
-            self.dashboard_headers(),
+            dashboard,
         )
         self.assertEqual(status, 200)
         self.assertEqual(snapshot["rated_capacity_ah"], 10.0)
@@ -426,7 +438,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, snapshot, _ = self.request(
             "GET",
             "/api/fleet/batteries/efc-pack-01",
-            self.dashboard_headers(),
+            dashboard,
         )
         self.assertEqual(status, 200)
         self.assertEqual(snapshot["cycle_count"], 0)

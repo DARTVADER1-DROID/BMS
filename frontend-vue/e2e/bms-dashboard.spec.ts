@@ -235,7 +235,6 @@ test('sends commissioned controls and authenticated telemetry to the selected ba
   const token = await page.locator('.token-reveal code').textContent();
   expect(token).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole('button', { name: "I've saved it" }).click();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: /Control Test Pack/ }).click();
 
   const telemetry = await request.post('/api/fleet/batteries/' + batteryId + '/telemetry', {

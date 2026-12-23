@@ -179,6 +179,55 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, _, _ = self.request("GET", "/data", headers=self.dashboard_headers())
         self.assertEqual(status, 200)
 
+    def test_dedicated_csrf_endpoint_requires_the_matching_authenticated_session(self):
+        status, body, _ = self.request(
+            "GET", "/csrf-token", headers=self.dashboard_headers()
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("csrf_token"), self.csrf_token)
+
+        status, _, _ = self.request("GET", "/csrf-token")
+        self.assertEqual(status, 401)
+
+        status, second_login, second_headers = self.request(
+            "POST",
+            "/auth/login",
+            {"username": USERNAME, "password": PASSWORD},
+        )
+        self.assertEqual(status, 200)
+        second_session = next(
+            cookie.split(";", 1)[0]
+            for cookie in second_headers.get_all("Set-Cookie", [])
+            if cookie.startswith("__Host-bms_session=")
+        )
+        second_csrf = second_login["csrf_token"]
+        mixed_cookies = f"{self.cookie_header.split(';', 1)[0]}; __Host-bms_csrf={second_csrf}"
+
+        status, _, _ = self.request(
+            "GET", "/csrf-token", headers={"Cookie": mixed_cookies}
+        )
+        self.assertEqual(status, 401)
+
+        status, body, _ = self.request(
+            "POST",
+            "/cycles?count=123",
+            headers={
+                "Cookie": mixed_cookies,
+                "X-CSRF-Token": second_csrf,
+            },
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(body.get("error"), "csrf_failed")
+
+        # The other valid session remains valid; the test above only mixed its
+        # CSRF cookie with a different session cookie.
+        status, _, _ = self.request(
+            "GET",
+            "/csrf-token",
+            headers={"Cookie": f"{second_session}; __Host-bms_csrf={second_csrf}"},
+        )
+        self.assertEqual(status, 200)
+
     def test_tampered_session_cookie_is_rejected(self):
         session_name, session_value = self.cookie_header.split(";", 1)[0].split("=", 1)
         replacement = "A" if session_value[0] != "A" else "B"

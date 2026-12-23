@@ -55,7 +55,7 @@ export interface FleetBatteryResponse {
   cycle_count: number;
   rated_capacity_ah: number;
   discharge_current_sign: 1 | -1;
-  accumulated_discharge_ah:
+  accumulated_discharge_ah: number;
   equivalent_full_cycles: number;
   soc?: number | null;
   soh?: number | null;

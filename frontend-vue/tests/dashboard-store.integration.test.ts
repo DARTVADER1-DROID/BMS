@@ -28,6 +28,7 @@ const snapshot = {
   last_seen_unix: 1760000000,
   cycle_count: 12,
   rated_capacity_ah: 10,
+  discharge_current_sign: 1,
   accumulated_discharge_ah: 2.5,
   equivalent_full_cycles: 12.25,
   soc: 75,

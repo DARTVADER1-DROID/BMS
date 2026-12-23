@@ -224,6 +224,13 @@ static bool from_hex(
     return true;
 }
 
+static bool read_cookie(
+    struct MHD_Connection *connection,
+    const char *cookie_name,
+    char *output,
+    size_t output_size
+);
+
 static bool derive_csrf_token(
     const char *session_cookie,
     char *output,
@@ -270,7 +277,7 @@ static bool session_csrf_cookie_matches(
     char expected[AUTH_HEX_SIZE];
     bool valid = false;
 
-    if (!read_cookie(connection, AUTH_SESSION_COOKIE_NAME, session_cookie, sizeof(session_cookie))
+    if (!read_cookie(connection, AUTH_COOKIE_NAME, session_cookie, sizeof(session_cookie))
         || !read_cookie(connection, AUTH_CSRF_COOKIE_NAME, csrf_token, csrf_token_size)
         || !derive_csrf_token(session_cookie, expected, sizeof(expected))) {
         OPENSSL_cleanse(session_cookie, sizeof(session_cookie));

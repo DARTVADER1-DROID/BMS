@@ -371,7 +371,9 @@ FleetResult fleet_update_telemetry(
             if (cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter, entry->discharge_current_sign)) {
                 entry->last_sequence = sequence;
                 entry->has_sequence = true;
-                entry->last_seen_unix = (int64_t)time(NULL);
+                const time_t wall_time = time(NULL);
+                entry->last_seen_unix = wall_time == (time_t)-1
+                    ? 0 : (int64_t)wall_time;
                 pthread_mutex_lock(&entry->bms.lock);
                 entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
                 pthread_mutex_unlock(&entry->bms.lock);

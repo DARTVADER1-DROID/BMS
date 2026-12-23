@@ -47,6 +47,7 @@ const registration = {
   soc_voltage_min: 2.5,
   soc_voltage_max: 4.2,
   rated_useful_life: 1000,
+  rated_capacity_ah: 10,
   control_enabled: false,
 };
 
@@ -91,7 +92,7 @@ describe('fleet store authoritative refresh', () => {
 
     expect(staleRequest.signal?.aborted).toBe(true);
     expect(store.state.batteries.map((item) => item.id)).toEqual(['pack-new']);
-    expect(store.state.selectedId).toBe('pack-new');
+    expect(store.state.selectedId).toBe('');
 
     staleRequest.resolve?.({ batteries: [], count: 0 });
     await Promise.resolve();

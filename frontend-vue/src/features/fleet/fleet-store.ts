@@ -87,12 +87,14 @@ async function refresh(force = false): Promise<void> {
             battery.current,
             battery.temperature,
             battery.last_seen,
+            battery.last_seen_unix,
             battery.cycle_count,
             battery.rated_capacity_ah,
             battery.accumulated_discharge_ah,
             battery.equivalent_full_cycles,
           ].every(Number.isFinite) ||
           battery.last_seen < 0 ||
+          battery.last_seen_unix < 0 ||
           battery.cycle_count < 0 ||
           battery.rated_capacity_ah <= 0 ||
           battery.accumulated_discharge_ah < 0 ||

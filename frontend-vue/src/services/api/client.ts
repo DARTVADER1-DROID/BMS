@@ -12,6 +12,7 @@ import type {
   FleetListResponse,
   FleetMutationResponse,
   FleetRegistrationRequest,
+  FleetBatteryResponse,
 } from './contracts';
 
 const CSRF_STORAGE_KEY = 'bms.csrf-token';
@@ -287,6 +288,8 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       request<ControlResponse>(`/cycles?count=${count}`, { method: 'POST' }),
     fleetList: (signal?: AbortSignal) =>
       request<FleetListResponse>('/api/fleet/batteries', { signal }, true),
+    fleetGet: (id: string, signal?: AbortSignal) =>
+      request<FleetBatteryResponse>(`/api/fleet/batteries/${encodeURIComponent(id)}`, { signal }, true),
     fleetRegister: (battery: FleetRegistrationRequest) =>
       request<FleetMutationResponse>(
         '/api/fleet/batteries',

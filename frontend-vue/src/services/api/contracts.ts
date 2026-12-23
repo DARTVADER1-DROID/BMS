@@ -51,6 +51,7 @@ export interface FleetBatteryResponse {
   current: number;
   temperature: number;
   last_seen: number;
+  last_seen_unix: number;
   cycle_count: number;
   rated_capacity_ah: number;
   accumulated_discharge_ah: number;

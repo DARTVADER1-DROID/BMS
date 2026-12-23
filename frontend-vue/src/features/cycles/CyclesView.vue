@@ -40,9 +40,11 @@ async function resetCycles(): Promise<void> {
     message.value = 'Cycle count reset successfully. The previous value remains in the audit log.';
   } catch (reason) {
     error.value =
-      reason instanceof Error
-        ? reason.message
-        : 'Cycle count reset failed. Administrator permission may be required.';
+      reason instanceof Error && reason.message === 'admin_required'
+        ? 'Only the account configured in BMS_ADMIN_USERNAME can reset cycle counts.'
+        : reason instanceof Error
+          ? reason.message
+          : 'Cycle count reset failed.';
   } finally {
     resetBusy.value = false;
   }

@@ -55,6 +55,7 @@ static bool config_valid(const BmsFleetConfig *config)
            isfinite(config->rated_capacity_ah) &&
            config->rated_capacity_ah > 0.0 &&
            config->rated_capacity_ah <= 1000000.0 &&
+           (config->discharge_current_sign == 1 || config->discharge_current_sign == -1) &&
            config->voltage_min < config->voltage_max &&
            config->current_min < config->current_max &&
            config->temperature_min < config->temperature_max &&
@@ -119,6 +120,7 @@ static void make_snapshot(BmsFleetEntry *entry, BmsFleetSnapshot *snapshot)
     snapshot->cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
     snapshot->last_seen_unix = entry->last_seen_unix;
     snapshot->rated_capacity_ah = entry->cycle_counter.rated_capacity_ah;
+    snapshot->discharge_current_sign = entry->discharge_current_sign;
     snapshot->accumulated_discharge_ah = entry->cycle_counter.accumulated_discharge_ah;
     (void)cycle_counter_equivalent_full_cycles(
         &entry->cycle_counter, &snapshot->equivalent_full_cycles);
@@ -270,6 +272,7 @@ FleetResult fleet_register(
     entry->bms.soc_voltage_min = config->soc_voltage_min;
     entry->bms.soc_voltage_max = config->soc_voltage_max;
     entry->bms.rated_useful_life = config->rated_useful_life;
+    entry->discharge_current_sign = config->discharge_current_sign;
     entry->bms.control_enabled = config->control_enabled;
     entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
     entry->bms.hardware_connected = false;
@@ -359,7 +362,8 @@ FleetResult fleet_update_telemetry(
         const CycleCounter previous_counter = entry->cycle_counter;
         const bool sample_safe = bms_is_safe(&entry->bms);
         CycleCounterResult counter_result = cycle_counter_add_sample(
-            &entry->cycle_counter, current, received_at, sample_safe,
+            &entry->cycle_counter, current * (double)entry->discharge_current_sign,
+            received_at, sample_safe,
             BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
         if (counter_result == CYCLE_COUNTER_OK
             || counter_result == CYCLE_COUNTER_TIME_GAP

@@ -33,11 +33,13 @@ describe('fleet input contracts', () => {
       soc_voltage_min: 2.5,
       soc_voltage_max: 4.2,
       rated_useful_life: 1000,
+      rated_capacity_ah: 10,
     };
     expect(validateFleetConfiguration(valid)).toBe('');
     expect(validateFleetConfiguration({ ...valid, temperature_max: 301 })).not.toBe('');
     expect(validateFleetConfiguration({ ...valid, voltage_min: 4.3 })).not.toBe('');
     expect(validateFleetConfiguration({ ...valid, rated_useful_life: -1 })).not.toBe('');
+    expect(validateFleetConfiguration({ ...valid, rated_capacity_ah: 0 })).not.toBe('');
     expect(validateFleetConfiguration({ ...valid, current_max: Number.NaN })).not.toBe('');
   });
 

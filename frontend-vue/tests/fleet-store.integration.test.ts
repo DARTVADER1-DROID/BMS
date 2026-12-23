@@ -31,7 +31,12 @@ const battery = {
   current: 0.1,
   temperature: 25,
   last_seen: 1,
+  last_seen_unix: 1760000000,
   cycle_count: 0,
+  rated_capacity_ah: 10,
+  discharge_current_sign: 1,
+  accumulated_discharge_ah: 0,
+  equivalent_full_cycles: 0,
 };
 
 const registration = {
@@ -47,6 +52,8 @@ const registration = {
   soc_voltage_min: 2.5,
   soc_voltage_max: 4.2,
   rated_useful_life: 1000,
+  rated_capacity_ah: 10,
+  discharge_current_sign: 1 as const,
   control_enabled: false,
 };
 
@@ -91,13 +98,26 @@ describe('fleet store authoritative refresh', () => {
 
     expect(staleRequest.signal?.aborted).toBe(true);
     expect(store.state.batteries.map((item) => item.id)).toEqual(['pack-new']);
-    expect(store.state.selectedId).toBe('pack-new');
+    expect(store.state.selectedId).toBe('');
 
     staleRequest.resolve?.({ batteries: [], count: 0 });
     await Promise.resolve();
     await Promise.resolve();
     expect(store.state.batteries.map((item) => item.id)).toEqual(['pack-new']);
     store.stopPolling();
+  });
+
+  it('does not auto-select the first battery and preserves selection on route stop', async () => {
+    const store = await loadStore();
+    api.fleetList.mockResolvedValueOnce({ batteries: [battery], count: 1 });
+    await store.refresh();
+
+    expect(store.state.selectedId).toBe('');
+    store.selectBattery('pack-new');
+    store.stopPolling();
+
+    expect(store.state.selectedId).toBe('pack-new');
+    expect(store.state.batteries).toHaveLength(1);
   });
 
   it('forces an authoritative snapshot after unregistering a battery', async () => {

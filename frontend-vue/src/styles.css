@@ -411,6 +411,11 @@ input {
   background: rgba(245, 189, 85, 0.08);
   border: 1px solid rgba(245, 189, 85, 0.2);
 }
+.notice-success {
+  color: var(--green);
+  background: rgba(73, 226, 164, 0.08);
+  border: 1px solid rgba(73, 226, 164, 0.2);
+}
 .details-list {
   margin: 18px 0 0;
 }

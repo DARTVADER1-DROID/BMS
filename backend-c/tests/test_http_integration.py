@@ -10,6 +10,7 @@ import os
 import socket
 import subprocess
 import time
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
@@ -37,6 +38,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
 
         cls.port = reserve_port()
         cls.base_url = f"http://127.0.0.1:{cls.port}"
+        cls.data_directory = tempfile.TemporaryDirectory(prefix="bms-cycle-data-")
         environment = os.environ.copy()
         environment.update(
             {
@@ -52,6 +54,8 @@ class BmsHttpIntegrationTests(unittest.TestCase):
                 "BMS_TEMPERATURE_MIN": "-40",
                 "BMS_TEMPERATURE_MAX": "85",
                 "BMS_ENABLE_CONTROL": "0",
+                "BMS_ADMIN_USERNAME": USERNAME,
+                "BMS_DATA_DIR": cls.data_directory.name,
             }
         )
 
@@ -113,6 +117,9 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         log_file = getattr(cls, "log_file", None)
         if log_file is not None:
             log_file.close()
+        data_directory = getattr(cls, "data_directory", None)
+        if data_directory is not None:
+            data_directory.cleanup()
 
     @classmethod
     def request(cls, method, path, payload=None, headers=None):
@@ -354,6 +361,129 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(fleet.get("count"), 0)
+
+    def test_fleet_snapshot_calculates_and_resets_persistent_efc(self):
+        status, login, headers = self.request(
+            "POST",
+            "/auth/login",
+            {"username": USERNAME, "password": PASSWORD},
+        )
+        self.assertEqual(status, 200)
+        session_cookie = next(
+            cookie.split(";", 1)[0]
+            for cookie in headers.get_all("Set-Cookie", [])
+            if cookie.startswith("__Host-bms_session=")
+        )
+        csrf_token = login["csrf_token"]
+        dashboard = {
+            "Cookie": f"{session_cookie}; __Host-bms_csrf={csrf_token}",
+            "X-CSRF-Token": csrf_token,
+        }
+        device_token = "f" * 64
+        registration = {
+            "id": "efc-pack-01",
+            "name": "EFC test pack",
+            "device_token": device_token,
+            "voltage_min": 2.5,
+            "voltage_max": 4.3,
+            "current_min": -5.0,
+            "current_max": 5.0,
+            "temperature_min": 0.0,
+            "temperature_max": 60.0,
+            "soc_voltage_min": 2.5,
+            "soc_voltage_max": 4.2,
+            "rated_useful_life": 1000,
+            "rated_capacity_ah": 10.0,
+            "discharge_current_sign": 1,
+            "control_enabled": False,
+        }
+        status, _, _ = self.request(
+            "POST", "/api/fleet/batteries", registration, dashboard
+        )
+        self.assertEqual(status, 201)
+
+        status, registered, _ = self.request(
+            "GET", "/api/fleet/batteries", headers=dashboard
+        )
+        self.assertEqual(status, 200, registered)
+        self.assertEqual(registered["count"], 1)
+
+        device_headers = {"Authorization": f"Bearer {device_token}"}
+        for sequence in (1, 2):
+            status, _, _ = self.request(
+                "POST",
+                "/api/fleet/batteries/efc-pack-01/telemetry",
+                {
+                    "voltage": 3.8,
+                    "current": 1.0,
+                    "temperature": 25.0,
+                    "sequence": sequence,
+                },
+                device_headers,
+            )
+            self.assertEqual(status, 200)
+            time.sleep(0.05)
+
+        status, snapshot, _ = self.request(
+            "GET",
+            "/api/fleet/batteries/efc-pack-01",
+            headers=dashboard,
+        )
+        self.assertEqual(status, 200, snapshot)
+        self.assertEqual(snapshot["rated_capacity_ah"], 10.0)
+        self.assertGreater(snapshot["accumulated_discharge_ah"], 0.0)
+        self.assertGreater(snapshot["equivalent_full_cycles"], 0.0)
+
+        status, reset, _ = self.request(
+            "POST",
+            "/api/fleet/batteries/efc-pack-01/cycles/reset",
+            headers=dashboard,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(reset.get("error"), "cycle_count_reset")
+
+        status, snapshot, _ = self.request(
+            "GET",
+            "/api/fleet/batteries/efc-pack-01",
+            headers=dashboard,
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(snapshot["cycle_count"], 0)
+        self.assertEqual(snapshot["accumulated_discharge_ah"], 0.0)
+        self.assertEqual(snapshot["equivalent_full_cycles"], 0.0)
+
+        negative_registration = {
+            **registration,
+            "id": "efc-pack-02",
+            "name": "Negative polarity pack",
+            "device_token": "e" * 64,
+            "discharge_current_sign": -1,
+        }
+        status, _, _ = self.request(
+            "POST", "/api/fleet/batteries", negative_registration, dashboard
+        )
+        self.assertEqual(status, 201)
+        negative_headers = {"Authorization": f"Bearer {'e' * 64}"}
+        for sequence in (1, 2):
+            status, _, _ = self.request(
+                "POST",
+                "/api/fleet/batteries/efc-pack-02/telemetry",
+                {
+                    "voltage": 3.8,
+                    "current": -1.0,
+                    "temperature": 25.0,
+                    "sequence": sequence,
+                },
+                negative_headers,
+            )
+            self.assertEqual(status, 200)
+            time.sleep(0.05)
+
+        status, negative_snapshot, _ = self.request(
+            "GET", "/api/fleet/batteries/efc-pack-02", headers=dashboard
+        )
+        self.assertEqual(status, 200)
+        self.assertGreater(negative_snapshot["accumulated_discharge_ah"], 0.0)
 
     def test_all_authenticated_read_routes_return_valid_json(self):
         for path in ("/state", "/state-hardware", "/hardware_connection", "/s_o_c", "/s_o_h", "/r_u_l"):

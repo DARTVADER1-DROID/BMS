@@ -2,6 +2,8 @@
 #define BMS_FLEET_MANAGER_H
 
 #include "bms.h"
+#include "cycle_counter.h"
+#include "cycle_store.h"
 
 #include <pthread.h>
 #include <stdbool.h>
@@ -25,6 +27,8 @@ typedef struct {
     double soc_voltage_min;
     double soc_voltage_max;
     double rated_useful_life;
+    double rated_capacity_ah;
+    int discharge_current_sign;
     bool control_enabled;
 } BmsFleetConfig;
 
@@ -40,7 +44,8 @@ typedef enum {
     FLEET_ERR_UNSAFE,
     FLEET_ERR_DISABLED,
     FLEET_ERR_REPLAY,
-    FLEET_ERR_BMS
+    FLEET_ERR_BMS,
+    FLEET_ERR_STORAGE
 } FleetResult;
 
 typedef struct {
@@ -48,14 +53,18 @@ typedef struct {
     char name[BMS_FLEET_NAME_MAX + 1];
     unsigned char token_hash[32];
     uint64_t last_sequence;
+    int64_t last_seen_unix;
     bool has_sequence;
     pthread_mutex_t telemetry_lock;
     Bms bms;
+    CycleCounter cycle_counter;
+    int discharge_current_sign;
     bool occupied;
 } BmsFleetEntry;
 
 typedef struct {
     pthread_rwlock_t lock;
+    CycleStore cycle_store;
     BmsFleetEntry entries[BMS_FLEET_CAPACITY];
     size_t count;
     bool initialized;
@@ -73,6 +82,15 @@ typedef struct {
     double temperature;
     double last_seen;
     int64_t cycle_count;
+    int64_t last_seen_unix;
+    double rated_capacity_ah;
+    int discharge_current_sign;
+    double accumulated_discharge_ah;
+    double equivalent_full_cycles;
+    double soc;
+    double soh;
+    double rul;
+    char warning[96];
 } BmsFleetSnapshot;
 
 FleetResult fleet_init(BmsFleetManager *fleet);
@@ -96,6 +114,11 @@ FleetResult fleet_update_telemetry(
     double temperature,
     double received_at,
     uint64_t sequence);
+
+FleetResult fleet_reset_cycles(
+    BmsFleetManager *fleet,
+    const char *id,
+    const char *actor);
 
 FleetResult fleet_control(BmsFleetManager *fleet, const char *id, BmsState state);
 

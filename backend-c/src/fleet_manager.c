@@ -1,11 +1,16 @@
 #define _POSIX_C_SOURCE 200809L
 
+#define BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS 7.0
+
 #include "fleet_manager.h"
 
 #include <math.h>
+#include <stdlib.h>
+#include <time.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <string.h>
+#include <stdio.h>
 
 static bool text_valid(const char *value, size_t max_length, bool allow_spaces)
 {
@@ -47,6 +52,10 @@ static bool config_valid(const BmsFleetConfig *config)
            isfinite(config->soc_voltage_min) &&
            isfinite(config->soc_voltage_max) &&
            isfinite(config->rated_useful_life) &&
+           isfinite(config->rated_capacity_ah) &&
+           config->rated_capacity_ah > 0.0 &&
+           config->rated_capacity_ah <= 1000000.0 &&
+           (config->discharge_current_sign == 1 || config->discharge_current_sign == -1) &&
            config->voltage_min < config->voltage_max &&
            config->current_min < config->current_max &&
            config->temperature_min < config->temperature_max &&
@@ -104,10 +113,23 @@ static void make_snapshot(BmsFleetEntry *entry, BmsFleetSnapshot *snapshot)
     snapshot->current = entry->bms.current;
     snapshot->temperature = entry->bms.temperature;
     snapshot->last_seen = entry->bms.last_seen;
-    snapshot->cycle_count = entry->bms.cycle_count;
+    (void)snprintf(snapshot->warning, sizeof(snapshot->warning), "%s", entry->bms.warning);
     pthread_mutex_unlock(&entry->bms.lock);
 
+    pthread_mutex_lock(&entry->telemetry_lock);
+    snapshot->cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
+    snapshot->last_seen_unix = entry->last_seen_unix;
+    snapshot->rated_capacity_ah = entry->cycle_counter.rated_capacity_ah;
+    snapshot->discharge_current_sign = entry->discharge_current_sign;
+    snapshot->accumulated_discharge_ah = entry->cycle_counter.accumulated_discharge_ah;
+    (void)cycle_counter_equivalent_full_cycles(
+        &entry->cycle_counter, &snapshot->equivalent_full_cycles);
+    pthread_mutex_unlock(&entry->telemetry_lock);
+
     snapshot->safe = bms_is_safe(&entry->bms);
+    snapshot->soc = bms_soc(&entry->bms);
+    snapshot->soh = bms_soh(&entry->bms);
+    snapshot->rul = bms_rul(&entry->bms);
 }
 
 FleetResult fleet_init(BmsFleetManager *fleet)
@@ -119,6 +141,10 @@ FleetResult fleet_init(BmsFleetManager *fleet)
     memset(fleet, 0, sizeof(*fleet));
     if (pthread_rwlock_init(&fleet->lock, NULL) != 0) {
         return FLEET_ERR_INVALID;
+    }
+    if (!cycle_store_init(&fleet->cycle_store, getenv("BMS_DATA_DIR"))) {
+        pthread_rwlock_destroy(&fleet->lock);
+        return FLEET_ERR_STORAGE;
     }
 
     fleet->initialized = true;
@@ -147,6 +173,7 @@ void fleet_destroy(BmsFleetManager *fleet)
     fleet->initialized = false;
     pthread_rwlock_unlock(&fleet->lock);
     pthread_rwlock_destroy(&fleet->lock);
+    cycle_store_destroy(&fleet->cycle_store);
 }
 
 FleetResult fleet_register(
@@ -211,6 +238,28 @@ FleetResult fleet_register(
         return FLEET_ERR_INVALID;
     }
 
+    if (!cycle_counter_init(&entry->cycle_counter, config->rated_capacity_ah, 0U, 0.0)) {
+        pthread_mutex_destroy(&entry->telemetry_lock);
+        OPENSSL_cleanse(entry, sizeof(*entry));
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_INVALID;
+    }
+    if (!cycle_store_load(&fleet->cycle_store, id, &entry->cycle_counter, config->discharge_current_sign)) {
+        pthread_mutex_destroy(&entry->telemetry_lock);
+        OPENSSL_cleanse(entry, sizeof(*entry));
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_STORAGE;
+    }
+    if (fabs(entry->cycle_counter.rated_capacity_ah - config->rated_capacity_ah) > 1e-9) {
+        pthread_mutex_destroy(&entry->telemetry_lock);
+        OPENSSL_cleanse(entry, sizeof(*entry));
+        pthread_rwlock_unlock(&fleet->lock);
+        OPENSSL_cleanse(digest, sizeof(digest));
+        return FLEET_ERR_INVALID;
+    }
+
     bms_init(&entry->bms);
 
     pthread_mutex_lock(&entry->bms.lock);
@@ -223,7 +272,9 @@ FleetResult fleet_register(
     entry->bms.soc_voltage_min = config->soc_voltage_min;
     entry->bms.soc_voltage_max = config->soc_voltage_max;
     entry->bms.rated_useful_life = config->rated_useful_life;
+    entry->discharge_current_sign = config->discharge_current_sign;
     entry->bms.control_enabled = config->control_enabled;
+    entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
     entry->bms.hardware_connected = false;
     pthread_mutex_unlock(&entry->bms.lock);
 
@@ -303,16 +354,114 @@ FleetResult fleet_update_telemetry(
                    current,
                    temperature,
                    received_at) != BMS_OK) {
+        (void)cycle_counter_add_sample(
+            &entry->cycle_counter, current, received_at, false,
+            BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
         result = FLEET_ERR_INVALID;
     } else {
-        entry->last_sequence = sequence;
-        entry->has_sequence = true;
-        result = FLEET_OK;
+        const CycleCounter previous_counter = entry->cycle_counter;
+        const bool sample_safe = bms_is_safe(&entry->bms);
+        CycleCounterResult counter_result = cycle_counter_add_sample(
+            &entry->cycle_counter, current * (double)entry->discharge_current_sign,
+            received_at, sample_safe,
+            BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
+        if (counter_result == CYCLE_COUNTER_OK
+            || counter_result == CYCLE_COUNTER_TIME_GAP
+            || counter_result == CYCLE_COUNTER_INVALID_SAMPLE) {
+            if (cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter, entry->discharge_current_sign)) {
+                entry->last_sequence = sequence;
+                entry->has_sequence = true;
+                const time_t wall_time = time(NULL);
+                entry->last_seen_unix = wall_time == (time_t)-1
+                    ? 0 : (int64_t)wall_time;
+                pthread_mutex_lock(&entry->bms.lock);
+                entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
+                pthread_mutex_unlock(&entry->bms.lock);
+                result = FLEET_OK;
+            } else {
+                entry->cycle_counter = previous_counter;
+                result = FLEET_ERR_STORAGE;
+            }
+        } else {
+            entry->cycle_counter = previous_counter;
+            result = FLEET_ERR_INVALID;
+        }
     }
 
     pthread_mutex_unlock(&entry->telemetry_lock);
     pthread_rwlock_unlock(&fleet->lock);
     return result;
+}
+
+FleetResult fleet_reset_cycles(
+    BmsFleetManager *fleet,
+    const char *id,
+    const char *actor)
+{
+    if (fleet == NULL || !fleet->initialized
+        || !text_valid(id, BMS_FLEET_ID_MAX, false)
+        || !text_valid(actor, 128U, true)) {
+        return FLEET_ERR_INVALID;
+    }
+
+    pthread_rwlock_rdlock(&fleet->lock);
+    BmsFleetEntry *entry = find_entry(fleet, id);
+    if (entry == NULL) {
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_NOT_FOUND;
+    }
+
+    pthread_mutex_lock(&entry->telemetry_lock);
+    const CycleCounter previous = entry->cycle_counter;
+
+    if (!cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor, "requested",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah)) {
+        pthread_mutex_unlock(&entry->telemetry_lock);
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_STORAGE;
+    }
+
+    cycle_counter_reset(&entry->cycle_counter);
+    if (!cycle_store_save(
+            &fleet->cycle_store, id, &entry->cycle_counter,
+            entry->discharge_current_sign)) {
+        entry->cycle_counter = previous;
+        (void)cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor, "failed",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah);
+        pthread_mutex_unlock(&entry->telemetry_lock);
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_STORAGE;
+    }
+
+    if (!cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor, "completed",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah)) {
+        entry->cycle_counter = previous;
+        const bool restored = cycle_store_save(
+            &fleet->cycle_store, id, &entry->cycle_counter,
+            entry->discharge_current_sign);
+        (void)cycle_store_append_reset_audit(
+            &fleet->cycle_store, id, actor,
+            restored ? "rolled_back" : "rollback_failed",
+            previous.completed_cycles, previous.accumulated_discharge_ah,
+            previous.rated_capacity_ah);
+        pthread_mutex_unlock(&entry->telemetry_lock);
+        pthread_rwlock_unlock(&fleet->lock);
+        return FLEET_ERR_STORAGE;
+    }
+
+    pthread_mutex_lock(&entry->bms.lock);
+    entry->bms.cycle_count = 0;
+    pthread_mutex_unlock(&entry->bms.lock);
+
+    pthread_mutex_unlock(&entry->telemetry_lock);
+    pthread_rwlock_unlock(&fleet->lock);
+    return FLEET_OK;
 }
 
 FleetResult fleet_control(BmsFleetManager *fleet, const char *id, BmsState state)
@@ -456,6 +605,8 @@ const char *fleet_result_name(FleetResult result)
         return "replayed_or_out_of_order_telemetry";
     case FLEET_ERR_BMS:
         return "bms_operation_rejected";
+    case FLEET_ERR_STORAGE:
+        return "cycle_state_persistence_failed";
     default:
         return "unknown_error";
     }

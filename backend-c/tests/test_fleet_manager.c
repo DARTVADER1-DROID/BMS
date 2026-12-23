@@ -1,6 +1,7 @@
 #include "fleet_manager.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 
 static const char *DEVICE_TOKEN = "0123456789abcdef0123456789abcdef";
@@ -20,6 +21,8 @@ int main(void)
         .soc_voltage_min = 2.5,
         .soc_voltage_max = 4.2,
         .rated_useful_life = 1000,
+        .rated_capacity_ah = 10.0,
+        .discharge_current_sign = 1,
         .control_enabled = true,
     };
 
@@ -33,11 +36,13 @@ int main(void)
            FLEET_ERR_DUPLICATE_CREDENTIAL);
 
     assert(fleet_update_telemetry(
-               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 0, 25, 10, 1) == FLEET_OK);
+               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 10, 1) == FLEET_OK);
     assert(fleet_update_telemetry(
-               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 0, 25, 11, 1) == FLEET_ERR_REPLAY);
+               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 11, 2) == FLEET_OK);
     assert(fleet_update_telemetry(
-               &fleet, "pack-1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 3.7, 0, 25, 12, 2) ==
+               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 12, 1) == FLEET_ERR_REPLAY);
+    assert(fleet_update_telemetry(
+               &fleet, "pack-1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 3.7, 0, 25, 13, 3) ==
            FLEET_ERR_UNAUTHORIZED);
 
     assert(fleet_control(&fleet, "pack-1", BMS_CHARGING) == FLEET_OK);
@@ -46,6 +51,21 @@ int main(void)
 
     assert(fleet_snapshot(&fleet, "pack-1", &snapshots[0]) == FLEET_OK);
     assert(snapshots[0].online);
+    assert(snapshots[0].rated_capacity_ah == 10.0);
+    assert(snapshots[0].accumulated_discharge_ah > 0.0);
+    assert(snapshots[0].equivalent_full_cycles > 0.0);
+    const double persisted_efc = snapshots[0].equivalent_full_cycles;
+
+    fleet_destroy(&fleet);
+    assert(fleet_init(&fleet) == FLEET_OK);
+    assert(fleet_register(&fleet, "pack-1", "Pack One", DEVICE_TOKEN, &config) == FLEET_OK);
+    assert(fleet_snapshot(&fleet, "pack-1", &snapshots[0]) == FLEET_OK);
+    assert(fabs(snapshots[0].equivalent_full_cycles - persisted_efc) < 1e-9);
+
+    assert(fleet_reset_cycles(&fleet, "pack-1", "test-admin") == FLEET_OK);
+    assert(fleet_snapshot(&fleet, "pack-1", &snapshots[0]) == FLEET_OK);
+    assert(snapshots[0].cycle_count == 0);
+    assert(snapshots[0].equivalent_full_cycles == 0.0);
     assert(fleet_list(&fleet, snapshots, 2, &count) == FLEET_OK);
     assert(count == 1);
 

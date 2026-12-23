@@ -30,6 +30,8 @@ export function validateFleetConfiguration(
     | 'soc_voltage_min'
     | 'soc_voltage_max'
     | 'rated_useful_life'
+    | 'rated_capacity_ah'
+    | 'discharge_current_sign'
   >,
 ): string {
   const fields = [
@@ -42,6 +44,8 @@ export function validateFleetConfiguration(
     input.soc_voltage_min,
     input.soc_voltage_max,
     input.rated_useful_life,
+    input.rated_capacity_ah,
+    input.discharge_current_sign,
   ];
   if (!fields.every(Number.isFinite)) return 'All configuration values must be finite numbers.';
   if (
@@ -61,7 +65,10 @@ export function validateFleetConfiguration(
     input.temperature_max > 300 ||
     input.soc_voltage_min < -1000 ||
     input.soc_voltage_max > 1000 ||
-    input.rated_useful_life < 0
+    input.rated_useful_life < 0 ||
+    input.rated_capacity_ah <= 0 ||
+    input.rated_capacity_ah > 1000000 ||
+    ![1, -1].includes(input.discharge_current_sign)
   ) {
     return 'One or more values exceed the limits accepted by the BMS backend.';
   }

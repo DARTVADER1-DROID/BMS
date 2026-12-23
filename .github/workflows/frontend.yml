@@ -48,6 +48,8 @@ jobs:
             src/features/dashboard/DashboardLayout.vue \
             src/features/dashboard/DashboardView.vue \
             src/features/dashboard/dashboard-store.ts \
+            src/features/diagnostics/DiagnosticsView.vue \
+            src/features/cycles/CyclesView.vue \
             src/features/fleet/FleetView.vue \
             src/features/fleet/fleet-store.ts \
             src/features/fleet/fleet-types.ts \

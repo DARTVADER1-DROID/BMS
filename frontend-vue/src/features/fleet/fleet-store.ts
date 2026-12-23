@@ -40,6 +40,8 @@ function friendlyError(error: unknown): string {
     safety_interlock: 'The backend safety interlock rejected this operation.',
     control_not_commissioned: 'Controls have not been commissioned for this battery.',
     bms_operation_rejected: 'The BMS rejected this operation.',
+    cycle_state_persistence_failed:
+      'The backend could not persist cycle-count state. Check its durable data directory.',
   };
   return messages[error.message] || error.message;
 }
@@ -85,17 +87,27 @@ async function refresh(force = false): Promise<void> {
             battery.current,
             battery.temperature,
             battery.last_seen,
+            battery.last_seen_unix,
             battery.cycle_count,
+            battery.rated_capacity_ah,
+            battery.discharge_current_sign,
+            battery.accumulated_discharge_ah,
+            battery.equivalent_full_cycles,
           ].every(Number.isFinite) ||
           battery.last_seen < 0 ||
-          battery.cycle_count < 0
+          battery.last_seen_unix < 0 ||
+          battery.cycle_count < 0 ||
+          battery.rated_capacity_ah <= 0 ||
+          ![1, -1].includes(battery.discharge_current_sign) ||
+          battery.accumulated_discharge_ah < 0 ||
+          battery.equivalent_full_cycles < 0
         ) {
           throw new Error('The backend returned malformed battery data.');
         }
         ids.add(battery.id);
       }
       state.batteries = response.batteries;
-      if (!ids.has(state.selectedId)) state.selectedId = response.batteries[0]?.id ?? '';
+      if (!ids.has(state.selectedId)) state.selectedId = '';
       state.error = '';
       state.lastUpdated = new Date();
     } catch (error) {
@@ -143,10 +155,7 @@ function stopPolling(): void {
   inFlight = null;
   state.loading = false;
   state.refreshing = false;
-  state.batteries = [];
-  state.selectedId = '';
-  state.lastUpdated = null;
-  state.error = '';
+  // Keep the selected battery and last fleet snapshot across route changes.
 }
 
 function selectBattery(id: string): void {
@@ -166,7 +175,6 @@ async function registerBattery(input: FleetRegistration): Promise<void> {
   try {
     await api.fleetRegister(input);
     await refresh(true);
-    state.selectedId = input.id;
   } catch (error) {
     if (error instanceof ApiError) throw new ApiError(friendlyError(error), error.status);
     throw error;

@@ -36,6 +36,8 @@ const temperatureMax = ref('60');
 const socVoltageMin = ref('2.5');
 const socVoltageMax = ref('4.2');
 const ratedUsefulLife = ref('1000');
+const ratedCapacityAh = ref('');
+const dischargeCurrentSign = ref('');
 const controlEnabled = ref(false);
 
 const canCharge = computed(() =>
@@ -92,6 +94,8 @@ function validateForm(): string {
     soc_voltage_min: numberValue(socVoltageMin.value),
     soc_voltage_max: numberValue(socVoltageMax.value),
     rated_useful_life: numberValue(ratedUsefulLife.value),
+    rated_capacity_ah: numberValue(ratedCapacityAh.value),
+    discharge_current_sign: numberValue(dischargeCurrentSign.value) as 1 | -1,
   });
 }
 
@@ -130,6 +134,8 @@ async function submitRegistration(): Promise<void> {
       soc_voltage_min: numberValue(socVoltageMin.value),
       soc_voltage_max: numberValue(socVoltageMax.value),
       rated_useful_life: numberValue(ratedUsefulLife.value),
+      rated_capacity_ah: numberValue(ratedCapacityAh.value),
+      discharge_current_sign: numberValue(dischargeCurrentSign.value) as 1 | -1,
       control_enabled: controlEnabled.value,
     };
     await fleet.registerBattery(registration);
@@ -139,6 +145,7 @@ async function submitRegistration(): Promise<void> {
       'This secret is shown only once and is not stored in browser storage. Provision it securely to the matching device.';
     id.value = '';
     name.value = '';
+    dischargeCurrentSign.value = '';
     controlEnabled.value = false;
     formError.value = '';
   } catch (error) {
@@ -187,6 +194,29 @@ async function removeSelected(): Promise<void> {
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'Unable to remove battery.';
   }
+}
+function selectBattery(id: string): void {
+  if (id === state.selectedId) return;
+  const next = state.batteries.find((battery) => battery.id === id);
+  if (!next) return;
+  const current = selected.value;
+  if (
+    current &&
+    !window.confirm(
+      'Switch the active battery from ' +
+        current.name +
+        ' (' +
+        current.id +
+        ') to ' +
+        next.name +
+        ' (' +
+        next.id +
+        ')?',
+    )
+  ) {
+    return;
+  }
+  fleet.selectBattery(id);
 }
 async function sendControl(action: 'charge' | 'discharge' | 'stop'): Promise<void> {
   if (!selected.value) return;
@@ -330,6 +360,23 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
           >SOC voltage maximum (V)<input v-model="socVoltageMax" type="number" step="any" required
         /></label>
         <label
+          >Rated capacity (Ah)<input
+            v-model="ratedCapacityAh"
+            type="number"
+            min="0.001"
+            max="1000000"
+            step="any"
+            required
+        /></label>
+        <label>
+          Discharge current polarity
+          <select v-model="dischargeCurrentSign" required>
+            <option disabled value="">Select after sensor calibration</option>
+            <option value="1">Positive current means discharge</option>
+            <option value="-1">Negative current means discharge</option>
+          </select>
+        </label>
+        <label
           >Rated useful life (cycles)<input
             v-model="ratedUsefulLife"
             type="number"
@@ -395,7 +442,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         :class="{ 'fleet-device-active': state.selectedId === battery.id }"
         type="button"
         :aria-pressed="state.selectedId === battery.id"
-        @click="fleet.selectBattery(battery.id)"
+        @click="selectBattery(battery.id)"
       >
         <span class="fleet-device-main"
           ><strong>{{ battery.name }}</strong
@@ -459,7 +506,12 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
           >
         </div>
         <div>
-          <span>Cycle count</span><strong>{{ selected.cycle_count.toLocaleString() }}</strong>
+          <span>Equivalent full cycles</span
+          ><strong>{{ metric(selected.equivalent_full_cycles, 3) }}</strong>
+        </div>
+        <div>
+          <span>Partial discharged Ah</span
+          ><strong>{{ metric(selected.accumulated_discharge_ah, 4) }} <small>Ah</small></strong>
         </div>
       </div>
       <dl class="details-list fleet-meta">
@@ -470,6 +522,16 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         <div>
           <dt>Hardware heartbeat</dt>
           <dd>{{ selected.online ? 'Currently online' : 'No active heartbeat' }}</dd>
+        </div>
+        <div>
+          <dt>Rated capacity</dt>
+          <dd>{{ metric(selected.rated_capacity_ah, 3) }} Ah</dd>
+        </div>
+        <div>
+          <dt>Discharge polarity</dt>
+          <dd>
+            {{ selected.discharge_current_sign === 1 ? 'Positive current' : 'Negative current' }}
+          </dd>
         </div>
         <div>
           <dt>Remote control</dt>

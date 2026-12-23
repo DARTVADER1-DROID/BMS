@@ -24,7 +24,7 @@ describe("API client", () => {
       .mockResolvedValueOnce(new Response('{"message":"registered"}', { status: 201 }));
     const client = createApiClient("https://api.example.test/api", fetchMock as unknown as typeof fetch);
     await client.login("operator", "secret");
-    await client.fleetRegister({ id: "pack-1", name: "Pack 1", device_token: "b".repeat(64), voltage_min: 2.5, voltage_max: 4.3, current_min: -5, current_max: 5, temperature_min: 0, temperature_max: 60, soc_voltage_min: 2.5, soc_voltage_max: 4.2, rated_useful_life: 1000, control_enabled: false });
+    await client.fleetRegister({ id: "pack-1", name: "Pack 1", device_token: "b".repeat(64), voltage_min: 2.5, voltage_max: 4.3, current_min: -5, current_max: 5, temperature_min: 0, temperature_max: 60, soc_voltage_min: 2.5, soc_voltage_max: 4.2, rated_useful_life: 1000, rated_capacity_ah: 10, discharge_current_sign: 1, control_enabled: false });
     const [url, options] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(url).toBe("https://api.example.test/api/fleet/batteries");
     expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("a".repeat(64));

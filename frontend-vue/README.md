@@ -48,7 +48,7 @@ The previous `bms-dashboard-vue` Static Site remains deployed during migration, 
 
 The authenticated landing page is the fleet dashboard. Fleet mutations require the dashboard session and CSRF token. Device tokens are generated with Web Crypto, shown once, and never stored in browser storage; provision each token securely to its matching device.
 
-Charge/discharge require online, safe, commissioned and idle state; the backend revalidates every command. Fleet registration is in-memory (capacity 32 by default) and is cleared when the C backend restarts. The fleet view is lazy-loaded and uses one sequential five-second snapshot poll; polling stops and stale requests are aborted when leaving the route. Mutation refreshes invalidate older poll results so a stale snapshot cannot overwrite a registration or removal. The single-battery dashboard remains available separately.
+Charge/discharge require online, safe, commissioned and idle state; the backend revalidates every command. Fleet registration is in-memory (capacity 32 by default) and is cleared when the C backend restarts. The fleet view is lazy-loaded and uses one sequential five-second snapshot poll; polling stops when leaving the route while the selected battery context is preserved. The Single Battery, Diagnostics and Cycle Count views all use the same Fleet selection. Single Battery polls that selected battery's snapshot every second, discards stale responses on battery changes, and never falls back to global legacy telemetry. With no selection, battery-specific metrics and controls are hidden.
 
 ## API compatibility
 

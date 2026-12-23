@@ -60,6 +60,9 @@ static void add_snapshot(cJSON *json, const BmsFleetSnapshot *snapshot)
     cJSON_AddNumberToObject(json, "temperature", snapshot->temperature);
     cJSON_AddNumberToObject(json, "last_seen", snapshot->last_seen);
     cJSON_AddNumberToObject(json, "cycle_count", (double)snapshot->cycle_count);
+    cJSON_AddNumberToObject(json, "rated_capacity_ah", snapshot->rated_capacity_ah);
+    cJSON_AddNumberToObject(json, "accumulated_discharge_ah", snapshot->accumulated_discharge_ah);
+    cJSON_AddNumberToObject(json, "equivalent_full_cycles", snapshot->equivalent_full_cycles);
     if (isfinite(snapshot->soc)) cJSON_AddNumberToObject(json, "soc", snapshot->soc);
     else cJSON_AddNullToObject(json, "soc");
     if (isfinite(snapshot->soh)) cJSON_AddNumberToObject(json, "soh", snapshot->soh);
@@ -93,7 +96,8 @@ static enum MHD_Result handle_register(
         get_number(json, "temperature_max", &config.temperature_max) &&
         get_number(json, "soc_voltage_min", &config.soc_voltage_min) &&
         get_number(json, "soc_voltage_max", &config.soc_voltage_max) &&
-        get_number(json, "rated_useful_life", &config.rated_useful_life);
+        get_number(json, "rated_useful_life", &config.rated_useful_life) &&
+        get_number(json, "rated_capacity_ah", &config.rated_capacity_ah);
 
     cJSON *control_enabled =
         json != NULL ? cJSON_GetObjectItemCaseSensitive(json, "control_enabled") : NULL;
@@ -112,7 +116,8 @@ static enum MHD_Result handle_register(
             (result == FLEET_ERR_DUPLICATE ||
              result == FLEET_ERR_DUPLICATE_CREDENTIAL)
                 ? 409
-                : result == FLEET_ERR_FULL ? 507 : 400;
+                : result == FLEET_ERR_FULL ? 507
+                : result == FLEET_ERR_STORAGE ? 500 : 400;
         return send_error(context, connection, status, fleet_result_name(result));
     }
 
@@ -199,7 +204,8 @@ static enum MHD_Result handle_telemetry(
                               ? 401
                               : result == FLEET_ERR_NOT_FOUND
                                     ? 404
-                                    : result == FLEET_ERR_REPLAY ? 409 : 400;
+                                    : result == FLEET_ERR_REPLAY ? 409
+                                    : result == FLEET_ERR_STORAGE ? 500 : 400;
     return send_error(context, connection, status, fleet_result_name(result));
 }
 

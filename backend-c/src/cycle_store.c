@@ -92,7 +92,8 @@ void cycle_store_destroy(CycleStore *store)
 bool cycle_store_load(
     CycleStore *store,
     const char *battery_id,
-    CycleCounter *counter)
+    CycleCounter *counter,
+    int discharge_current_sign)
 {
     char path[CYCLE_STORE_PATH_MAX + 64];
     char buffer[4097];
@@ -105,10 +106,12 @@ bool cycle_store_load(
     cJSON *completed_item;
     cJSON *accumulated_item;
     cJSON *rejected_item;
+    cJSON *sign_item;
     CycleCounter candidate;
     bool success = false;
 
     if (store == NULL || !store->initialized || counter == NULL
+        || (discharge_current_sign != 1 && discharge_current_sign != -1)
         || !make_path(store, battery_id, path, sizeof(path))) {
         return false;
     }
@@ -138,12 +141,15 @@ bool cycle_store_load(
     completed_item = cJSON_GetObjectItemCaseSensitive(document, "completed_cycles");
     accumulated_item = cJSON_GetObjectItemCaseSensitive(document, "accumulated_discharge_ah");
     rejected_item = cJSON_GetObjectItemCaseSensitive(document, "rejected_samples");
+    sign_item = cJSON_GetObjectItemCaseSensitive(document, "discharge_current_sign");
 
-    if (!cJSON_IsNumber(schema_item) || schema_item->valuedouble != 1.0
+    if (!cJSON_IsNumber(schema_item) || schema_item->valuedouble != 2.0
         || !cJSON_IsString(id_item) || strcmp(id_item->valuestring, battery_id) != 0
         || !cJSON_IsNumber(capacity_item) || !cJSON_IsNumber(completed_item)
         || !cJSON_IsNumber(accumulated_item)
         || !cJSON_IsNumber(rejected_item)
+        || !cJSON_IsNumber(sign_item)
+        || sign_item->valuedouble != (double)discharge_current_sign
         || completed_item->valuedouble < 0.0
         || completed_item->valuedouble > 1000000000.0
         || floor(completed_item->valuedouble) != completed_item->valuedouble
@@ -174,7 +180,8 @@ cleanup:
 bool cycle_store_save(
     CycleStore *store,
     const char *battery_id,
-    const CycleCounter *counter)
+    const CycleCounter *counter,
+    int discharge_current_sign)
 {
     char path[CYCLE_STORE_PATH_MAX + 64];
     char temporary_path[CYCLE_STORE_PATH_MAX + 96];
@@ -187,6 +194,7 @@ bool cycle_store_save(
 
     if (store == NULL || !store->initialized || counter == NULL
         || !valid_battery_id(battery_id)
+        || (discharge_current_sign != 1 && discharge_current_sign != -1)
         || !isfinite(counter->rated_capacity_ah)
         || counter->rated_capacity_ah <= 0.0
         || !isfinite(counter->accumulated_discharge_ah)
@@ -201,9 +209,10 @@ bool cycle_store_save(
     document = cJSON_CreateObject();
     if (document == NULL) goto cleanup;
 
-    cJSON_AddNumberToObject(document, "schema_version", 1);
+    cJSON_AddNumberToObject(document, "schema_version", 2);
     cJSON_AddStringToObject(document, "battery_id", battery_id);
     cJSON_AddNumberToObject(document, "rated_capacity_ah", counter->rated_capacity_ah);
+    cJSON_AddNumberToObject(document, "discharge_current_sign", (double)discharge_current_sign);
     cJSON_AddNumberToObject(document, "completed_cycles", (double)counter->completed_cycles);
     cJSON_AddNumberToObject(document, "accumulated_discharge_ah", counter->accumulated_discharge_ah);
     cJSON_AddNumberToObject(document, "rejected_samples", (double)counter->rejected_samples);

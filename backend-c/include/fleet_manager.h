@@ -73,6 +73,10 @@ typedef struct {
     double temperature;
     double last_seen;
     int64_t cycle_count;
+    double soc;
+    double soh;
+    double rul;
+    char warning[96];
 } BmsFleetSnapshot;
 
 FleetResult fleet_init(BmsFleetManager *fleet);

@@ -29,14 +29,15 @@ describe("API client", () => {
     expect(url).toBe("https://api.example.test/api/fleet/batteries");
     expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("a".repeat(64));
   });
-  it("restores the CSRF token from the authenticated session response", async () => {
+  it("restores the CSRF token from the dedicated endpoint after session validation", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ username: "operator", csrf_token: "c".repeat(64) }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ username: "operator" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: "c".repeat(64) }), { status: 200 }))
       .mockResolvedValueOnce(new Response('{"message":"accepted"}', { status: 200 }));
     const client = createApiClient("https://api.example.test/api", fetchMock as unknown as typeof fetch);
     await client.session();
     await client.fleetRemove("pack-1");
-    const options = fetchMock.mock.calls[1][1] as RequestInit;
+    const options = fetchMock.mock.calls[2][1] as RequestInit;
     expect(new Headers(options.headers).get("X-CSRF-Token")).toBe("c".repeat(64));
   });
   it("does not add CSRF to login requests", async () => {

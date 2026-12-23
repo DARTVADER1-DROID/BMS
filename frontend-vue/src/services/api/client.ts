@@ -20,6 +20,20 @@ const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
 const TOKEN_ENDPOINT_RETRIES = 3;
 const TOKEN_RETRY_BASE_DELAY_MS = 100;
 
+export function readCsrfCookie(cookieString: string): string {
+  const entry = cookieString
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith('__Host-bms_csrf='));
+  if (!entry) return '';
+  try {
+    const value = decodeURIComponent(entry.slice('__Host-bms_csrf='.length));
+    return CSRF_TOKEN_PATTERN.test(value) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -166,7 +180,8 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       headers.set('Content-Type', 'application/json');
     }
     if (isMutation && !isLogin) {
-      const token = csrfToken || readStoredCsrfToken() || await refreshCsrfToken();
+      const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
+      const token = csrfToken || readStoredCsrfToken() || cookieToken || await refreshCsrfToken();
       headers.set(CSRF_HEADER, token);
     }
 
@@ -225,7 +240,7 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       }),
     session: async () => {
       const session = await request<SessionResponse>('/auth/me');
-      await refreshCsrfToken();
+      if (!csrfToken && !readStoredCsrfToken()) await refreshCsrfToken();
       return session;
     },
     csrfToken: () => refreshCsrfToken(),

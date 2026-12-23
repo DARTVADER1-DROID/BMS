@@ -103,10 +103,10 @@ describe('CSRF lifecycle', () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: 'temporarily_unavailable' }, 503));
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
-    const pending = client.csrfToken();
+    const pending = expect(client.csrfToken()).rejects.toMatchObject({ status: 503 });
 
     await vi.advanceTimersByTimeAsync(300);
-    await expect(pending).rejects.toMatchObject({ status: 503 });
+    await pending;
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 

@@ -302,6 +302,12 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
         { method: 'DELETE' },
         true,
       ),
+    fleetResetCycles: (id: string) =>
+      request<FleetMutationResponse>(
+        `/api/fleet/batteries/${encodeURIComponent(id)}/cycles/reset`,
+        { method: 'POST' },
+        true,
+      ),
     fleetControl: (id: string, action: 'charge' | 'discharge' | 'stop') =>
       request<FleetMutationResponse>(
         `/api/fleet/batteries/${encodeURIComponent(id)}/${action}`,

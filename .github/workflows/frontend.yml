@@ -32,7 +32,7 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
-          npx prettier --write \
+          npx prettier --check \
             README.md \
             e2e/bms-dashboard.spec.ts \
             package.json \
@@ -58,7 +58,6 @@ jobs:
             tests/dashboard-store.integration.test.ts \
             tests/fleet-types.test.ts \
             vite.config.ts
-          git diff -- server.mjs server.node-test.mjs src/services/api/client.ts tests/api-integration.test.ts
 
       - name: Type-check
         run: npm run typecheck

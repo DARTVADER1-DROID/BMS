@@ -338,6 +338,17 @@ class BmsHttpIntegrationTests(unittest.TestCase):
                 else:
                     self.assertEqual(status, 405)
 
+    def test_fleet_routes_enforce_csrf_for_every_browser_mutation_verb(self):
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                status, body, _ = self.request(
+                    method,
+                    "/api/fleet/batteries",
+                    headers=self.dashboard_headers(),
+                )
+                self.assertEqual(status, 403)
+                self.assertEqual(body.get("error"), "csrf_failed")
+
     def test_all_authenticated_read_routes_return_valid_json(self):
         for path in ("/state", "/state-hardware", "/hardware_connection", "/s_o_c", "/s_o_h", "/r_u_l"):
             with self.subTest(path=path):

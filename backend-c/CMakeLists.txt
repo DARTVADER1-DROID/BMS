@@ -20,11 +20,12 @@ add_library(
     src/battery_features.c
     src/battery_health.c
     src/cycle_counter.c
+    src/cycle_store.c
 )
 
 target_include_directories(bms_core PUBLIC include)
 target_compile_definitions(bms_core PUBLIC _POSIX_C_SOURCE=200809L)
-target_link_libraries(bms_core PUBLIC Threads::Threads OpenSSL::Crypto m)
+target_link_libraries(bms_core PUBLIC Threads::Threads OpenSSL::Crypto PkgConfig::CJSON m)
 target_compile_options(
     bms_core PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow
@@ -75,6 +76,11 @@ if(BUILD_TESTING)
     target_link_libraries(test_cycle_counter PRIVATE bms_core)
     target_compile_options(test_cycle_counter PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
     add_test(NAME cycle_counter_tests COMMAND test_cycle_counter)
+
+    add_executable(test_cycle_store tests/test_cycle_store.c)
+    target_link_libraries(test_cycle_store PRIVATE bms_core)
+    target_compile_options(test_cycle_store PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+    add_test(NAME cycle_store_tests COMMAND test_cycle_store)
 
     add_executable(test_auth tests/test_auth.c src/auth.c)
     target_link_libraries(

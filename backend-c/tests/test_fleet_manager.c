@@ -50,6 +50,10 @@ int main(void)
     assert(snapshots[0].rated_capacity_ah == 10.0);
     assert(snapshots[0].accumulated_discharge_ah > 0.0);
     assert(snapshots[0].equivalent_full_cycles > 0.0);
+    assert(fleet_reset_cycles(&fleet, "pack-1", "test-admin") == FLEET_OK);
+    assert(fleet_snapshot(&fleet, "pack-1", &snapshots[0]) == FLEET_OK);
+    assert(snapshots[0].cycle_count == 0);
+    assert(snapshots[0].equivalent_full_cycles == 0.0);
     assert(fleet_list(&fleet, snapshots, 2, &count) == FLEET_OK);
     assert(count == 1);
 

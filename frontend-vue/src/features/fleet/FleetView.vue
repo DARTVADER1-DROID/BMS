@@ -36,6 +36,7 @@ const temperatureMax = ref('60');
 const socVoltageMin = ref('2.5');
 const socVoltageMax = ref('4.2');
 const ratedUsefulLife = ref('1000');
+const ratedCapacityAh = ref('');
 const controlEnabled = ref(false);
 
 const canCharge = computed(() =>
@@ -92,6 +93,7 @@ function validateForm(): string {
     soc_voltage_min: numberValue(socVoltageMin.value),
     soc_voltage_max: numberValue(socVoltageMax.value),
     rated_useful_life: numberValue(ratedUsefulLife.value),
+    rated_capacity_ah: numberValue(ratedCapacityAh.value),
   });
 }
 
@@ -130,6 +132,7 @@ async function submitRegistration(): Promise<void> {
       soc_voltage_min: numberValue(socVoltageMin.value),
       soc_voltage_max: numberValue(socVoltageMax.value),
       rated_useful_life: numberValue(ratedUsefulLife.value),
+      rated_capacity_ah: numberValue(ratedCapacityAh.value),
       control_enabled: controlEnabled.value,
     };
     await fleet.registerBattery(registration);
@@ -351,6 +354,15 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         /></label>
         <label
           >SOC voltage maximum (V)<input v-model="socVoltageMax" type="number" step="any" required
+        /></label>
+        <label
+          >Rated capacity (Ah)<input
+            v-model="ratedCapacityAh"
+            type="number"
+            min="0.001"
+            max="1000000"
+            step="any"
+            required
         /></label>
         <label
           >Rated useful life (cycles)<input

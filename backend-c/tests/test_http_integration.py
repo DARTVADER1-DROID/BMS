@@ -316,6 +316,28 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(status, 403)
 
+    def test_all_state_changing_verbs_require_csrf_before_route_rejection(self):
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                status, body, _ = self.request(
+                    method, "/charge", headers=self.dashboard_headers()
+                )
+                self.assertEqual(status, 403)
+                self.assertEqual(body.get("error"), "csrf_failed")
+
+                status, _, _ = self.request(
+                    method,
+                    "/charge",
+                    headers={
+                        **self.dashboard_headers(),
+                        "X-CSRF-Token": self.csrf_token,
+                    },
+                )
+                if method == "POST":
+                    self.assertEqual(status, 503)
+                else:
+                    self.assertEqual(status, 405)
+
     def test_all_authenticated_read_routes_return_valid_json(self):
         for path in ("/state", "/state-hardware", "/hardware_connection", "/s_o_c", "/s_o_h", "/r_u_l"):
             with self.subTest(path=path):

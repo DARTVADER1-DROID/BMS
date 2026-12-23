@@ -308,7 +308,10 @@ bool cycle_store_append_reset_audit(
     document = cJSON_CreateObject();
     if (document == NULL) goto cleanup;
 
-    cJSON_AddNumberToObject(document, "timestamp_unix", (double)time(NULL));
+    const time_t audit_time = time(NULL);
+    cJSON_AddNumberToObject(
+        document, "timestamp_unix",
+        audit_time == (time_t)-1 ? 0.0 : (double)audit_time);
     cJSON_AddStringToObject(document, "battery_id", battery_id);
     cJSON_AddStringToObject(document, "actor", actor);
     cJSON_AddStringToObject(document, "action", "cycle_count_reset");

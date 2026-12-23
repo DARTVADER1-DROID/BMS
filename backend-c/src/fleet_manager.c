@@ -1,6 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 
-#define BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS 2.0
+#define BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS 7.0
 
 #include "fleet_manager.h"
 

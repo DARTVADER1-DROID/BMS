@@ -53,7 +53,7 @@ const registration = {
   soc_voltage_max: 4.2,
   rated_useful_life: 1000,
   rated_capacity_ah: 10,
-  discharge_current_sign: 1,
+  discharge_current_sign: 1 as const,
   control_enabled: false,
 };
 

@@ -121,8 +121,7 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
           headers: { Accept: 'application/json' },
         });
         const payload = (await responsePayload(response)) as
-          | { csrf_token?: unknown; error?: unknown; message?: unknown }
-          | undefined;
+          { csrf_token?: unknown; error?: unknown; message?: unknown } | undefined;
 
         if (response.ok) {
           if (

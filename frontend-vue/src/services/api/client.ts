@@ -268,7 +268,7 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       }),
     session: async () => {
       const session = await request<SessionResponse>('/auth/me');
-      if (!csrfToken && !readStoredCsrfToken()) await refreshCsrfToken();
+      await refreshCsrfToken();
       return session;
     },
     csrfToken: () => refreshCsrfToken(),

@@ -2,6 +2,8 @@
 #define BMS_FLEET_MANAGER_H
 
 #include "bms.h"
+#include "cycle_counter.h"
+#include "cycle_store.h"
 
 #include <pthread.h>
 #include <stdbool.h>
@@ -25,6 +27,7 @@ typedef struct {
     double soc_voltage_min;
     double soc_voltage_max;
     double rated_useful_life;
+    double rated_capacity_ah;
     bool control_enabled;
 } BmsFleetConfig;
 
@@ -40,7 +43,8 @@ typedef enum {
     FLEET_ERR_UNSAFE,
     FLEET_ERR_DISABLED,
     FLEET_ERR_REPLAY,
-    FLEET_ERR_BMS
+    FLEET_ERR_BMS,
+    FLEET_ERR_STORAGE
 } FleetResult;
 
 typedef struct {
@@ -51,11 +55,13 @@ typedef struct {
     bool has_sequence;
     pthread_mutex_t telemetry_lock;
     Bms bms;
+    CycleCounter cycle_counter;
     bool occupied;
 } BmsFleetEntry;
 
 typedef struct {
     pthread_rwlock_t lock;
+    CycleStore cycle_store;
     BmsFleetEntry entries[BMS_FLEET_CAPACITY];
     size_t count;
     bool initialized;
@@ -73,6 +79,9 @@ typedef struct {
     double temperature;
     double last_seen;
     int64_t cycle_count;
+    double rated_capacity_ah;
+    double accumulated_discharge_ah;
+    double equivalent_full_cycles;
     double soc;
     double soh;
     double rul;

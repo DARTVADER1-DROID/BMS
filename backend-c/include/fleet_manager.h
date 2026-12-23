@@ -110,6 +110,11 @@ FleetResult fleet_update_telemetry(
     double received_at,
     uint64_t sequence);
 
+FleetResult fleet_reset_cycles(
+    BmsFleetManager *fleet,
+    const char *id,
+    const char *actor);
+
 FleetResult fleet_control(BmsFleetManager *fleet, const char *id, BmsState state);
 
 FleetResult fleet_snapshot(

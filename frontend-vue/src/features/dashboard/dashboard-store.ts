@@ -32,7 +32,8 @@ const state = reactive({
 let timer: ReturnType<typeof setTimeout> | null = null;
 let active = false;
 let polling = false;
-let generation = 0;
+let requestGeneration = 0;
+let pollGeneration = 0;
 let controller: AbortController | null = null;
 
 function clearBatteryContext(): void {
@@ -90,7 +91,7 @@ function mapSnapshot(snapshot: FleetBatteryResponse): void {
 async function refresh(): Promise<void> {
   const batteryId = fleet.state.selectedId;
   if (!batteryId) {
-    generation++;
+    requestGeneration++;
     controller?.abort();
     controller = null;
     polling = false;
@@ -101,7 +102,7 @@ async function refresh(): Promise<void> {
   if (polling) return;
 
   polling = true;
-  const currentGeneration = ++generation;
+  const currentGeneration = ++requestGeneration;
   const requestController = new AbortController();
   controller?.abort();
   controller = requestController;
@@ -112,7 +113,7 @@ async function refresh(): Promise<void> {
     const snapshot = await api.fleetGet(batteryId, requestController.signal);
     if (
       requestController.signal.aborted ||
-      currentGeneration !== generation ||
+      currentGeneration !== requestGeneration ||
       fleet.state.selectedId !== batteryId ||
       snapshot.id !== batteryId
     ) {
@@ -122,7 +123,7 @@ async function refresh(): Promise<void> {
     state.error = '';
   } catch (error) {
     if (
-      currentGeneration === generation &&
+      currentGeneration === requestGeneration &&
       !requestController.signal.aborted &&
       fleet.state.selectedId === batteryId
     ) {
@@ -134,7 +135,7 @@ async function refresh(): Promise<void> {
           : 'Unable to refresh the selected battery snapshot.';
     }
   } finally {
-    if (currentGeneration === generation) {
+    if (currentGeneration === requestGeneration) {
       if (controller === requestController) controller = null;
       state.loading = false;
       polling = false;
@@ -142,12 +143,10 @@ async function refresh(): Promise<void> {
   }
 }
 
-async function poll(currentGeneration: number): Promise<void> {
+async function poll(currentPollGeneration: number): Promise<void> {
   await refresh();
-  if (active && currentGeneration === generation) {
-    timer = setTimeout(() => void poll(currentGeneration), state.pollInterval);
-  } else if (active && !fleet.state.selectedId) {
-    timer = setTimeout(() => void poll(currentGeneration), state.pollInterval);
+  if (active && currentPollGeneration === pollGeneration) {
+    timer = setTimeout(() => void poll(currentPollGeneration), state.pollInterval);
   }
 }
 
@@ -155,7 +154,8 @@ function stopPolling(): void {
   active = false;
   if (timer !== null) clearTimeout(timer);
   timer = null;
-  generation++;
+  requestGeneration++;
+  pollGeneration++;
   controller?.abort();
   controller = null;
   polling = false;
@@ -165,8 +165,8 @@ function stopPolling(): void {
 function startPolling(): void {
   if (active) return;
   active = true;
-  const currentGeneration = ++generation;
-  void poll(currentGeneration);
+  const currentPollGeneration = ++pollGeneration;
+  void poll(currentPollGeneration);
 }
 
 function setPollInterval(milliseconds: number): void {

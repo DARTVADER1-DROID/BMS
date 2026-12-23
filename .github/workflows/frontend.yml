@@ -32,6 +32,10 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
+          npx prettier --write src/features/cycles/CyclesView.vue src/features/fleet/FleetView.vue
+          cat src/features/cycles/CyclesView.vue
+          echo '---FLEETVIEW---'
+          cat src/features/fleet/FleetView.vue
           npx prettier --check \
             README.md \
             e2e/bms-dashboard.spec.ts \

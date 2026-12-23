@@ -18,6 +18,7 @@ enum MHD_Result auth_routes_handle(
 )
 {
     if (strcmp(url, "/csrf-token") == 0 && strcmp(method, MHD_HTTP_METHOD_GET) == 0) {
+        char csrf_token[65];
         cJSON *json;
         enum MHD_Result result;
 
@@ -35,7 +36,6 @@ enum MHD_Result auth_routes_handle(
 
     if (strcmp(url, "/auth/me") == 0 && strcmp(method, MHD_HTTP_METHOD_GET) == 0) {
         char username[129];
-        char csrf_token[65];
         cJSON *json;
         enum MHD_Result result;
 

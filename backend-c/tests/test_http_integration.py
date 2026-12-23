@@ -403,7 +403,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 201)
 
         status, registered, _ = self.request(
-            "GET", "/api/fleet/batteries", dashboard
+            "GET", "/api/fleet/batteries", headers=dashboard
         )
         self.assertEqual(status, 200, registered)
         self.assertEqual(registered["count"], 1)
@@ -427,7 +427,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, snapshot, _ = self.request(
             "GET",
             "/api/fleet/batteries/efc-pack-01",
-            dashboard,
+            headers=dashboard,
         )
         self.assertEqual(status, 200, snapshot)
         self.assertEqual(snapshot["rated_capacity_ah"], 10.0)
@@ -480,7 +480,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
             time.sleep(0.05)
 
         status, negative_snapshot, _ = self.request(
-            "GET", "/api/fleet/batteries/efc-pack-02", dashboard
+            "GET", "/api/fleet/batteries/efc-pack-02", headers=dashboard
         )
         self.assertEqual(status, 200)
         self.assertGreater(negative_snapshot["accumulated_discharge_ah"], 0.0)

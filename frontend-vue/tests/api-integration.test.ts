@@ -8,11 +8,21 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
+function useCsrfCookie(): void {
+  vi.stubGlobal('document', { cookie: `__Host-bms_csrf=${'a'.repeat(64)}` });
+}
+
 describe('API client integration contract', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('maps every read operation to the expected backend route', async () => {
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({})));
+    const fetchMock = vi
+      .fn()
+      .mockImplementation((url: string) =>
+        Promise.resolve(
+          jsonResponse(url.endsWith('/csrf-token') ? { csrf_token: 'd'.repeat(64) } : {}),
+        ),
+      );
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
 
     await client.health();
@@ -27,6 +37,7 @@ describe('API client integration contract', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/health',
       '/api/auth/me',
+      '/api/csrf-token',
       '/api/data',
       '/api/state',
       '/api/hardware_connection',
@@ -45,6 +56,7 @@ describe('API client integration contract', () => {
     ['discharge', '/api/discharge'],
     ['stop', '/api/stop'],
   ] as const)('sends %s as a POST command', async (command, expectedUrl) => {
+    useCsrfCookie();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ message: 'accepted' }));
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
 
@@ -111,6 +123,7 @@ describe('API client integration contract', () => {
   });
 
   it('preserves zero when updating the cycle counter', async () => {
+    useCsrfCookie();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ message: 'updated' }));
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
 
@@ -178,6 +191,7 @@ describe('API client integration contract', () => {
   });
 
   it('supports empty 204 responses without attempting JSON parsing', async () => {
+    useCsrfCookie();
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
 

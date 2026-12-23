@@ -14,15 +14,11 @@ import type {
   FleetRegistrationRequest,
 } from './contracts';
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
+const CSRF_STORAGE_KEY = 'bms.csrf-token';
+const CSRF_HEADER = 'X-CSRF-Token';
+const CSRF_TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
+const TOKEN_ENDPOINT_RETRIES = 3;
+const TOKEN_RETRY_BASE_DELAY_MS = 100;
 
 export function readCsrfCookie(cookieString: string): string {
   const entry = cookieString
@@ -37,35 +33,174 @@ export function readCsrfCookie(cookieString: string): string {
   }
 }
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code = '',
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+function getSessionStorage(): Storage | undefined {
+  try {
+    return typeof window === 'undefined' ? undefined : window.sessionStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+function readStoredCsrfToken(): string {
+  const value = getSessionStorage()?.getItem(CSRF_STORAGE_KEY) || '';
+  return CSRF_TOKEN_PATTERN.test(value) ? value : '';
+}
+
+function storeCsrfToken(token: string): void {
+  if (!CSRF_TOKEN_PATTERN.test(token)) {
+    throw new Error('The CSRF endpoint returned an invalid token.');
+  }
+  try {
+    getSessionStorage()?.setItem(CSRF_STORAGE_KEY, token);
+  } catch {
+    throw new Error('Unable to store the CSRF token in this browser session.');
+  }
+}
+
+function clearStoredCsrfToken(): void {
+  try {
+    getSessionStorage()?.removeItem(CSRF_STORAGE_KEY);
+  } catch {
+    // Storage can be unavailable in restricted browser contexts.
+  }
+}
+
+function isCsrfFailure(status: number, payload: unknown): boolean {
+  if (status !== 403 || !payload || typeof payload !== 'object') return false;
+  const body = payload as { error?: unknown; code?: unknown };
+  return body.error === 'csrf_failed' || body.code === 'csrf_failed';
+}
+
+async function responsePayload(response: Response): Promise<unknown> {
+  if (response.status === 204) return undefined;
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
 export function createApiClient(baseUrl: string, fetchImplementation: typeof fetch = fetch) {
   const base = baseUrl.replace(/\/$/, '');
-  // The API cookie is host-only; retain its JSON token in memory across API calls.
-  let csrfToken = '';
+  let csrfToken = readStoredCsrfToken();
+  let csrfRefreshPromise: Promise<string> | null = null;
 
   function rememberCsrfToken(payload: unknown): void {
-    if (payload && typeof payload === 'object' && 'csrf_token' in payload) {
-      const candidate = (payload as { csrf_token?: unknown }).csrf_token;
-      if (typeof candidate === 'string' && /^[a-f0-9]{64}$/i.test(candidate)) {
-        csrfToken = candidate;
+    if (!payload || typeof payload !== 'object' || !('csrf_token' in payload)) return;
+    const candidate = (payload as { csrf_token?: unknown }).csrf_token;
+    if (typeof candidate === 'string' && CSRF_TOKEN_PATTERN.test(candidate)) {
+      csrfToken = candidate;
+      storeCsrfToken(candidate);
+    }
+  }
+
+  function clearCsrfToken(): void {
+    csrfToken = '';
+    clearStoredCsrfToken();
+  }
+
+  async function fetchCsrfToken(): Promise<string> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < TOKEN_ENDPOINT_RETRIES; attempt++) {
+      try {
+        const response = await fetchImplementation(base + '/csrf-token', {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: { Accept: 'application/json' },
+        });
+        const payload = (await responsePayload(response)) as
+          { csrf_token?: unknown; error?: unknown; message?: unknown } | undefined;
+
+        if (response.ok) {
+          if (
+            !payload ||
+            typeof payload.csrf_token !== 'string' ||
+            !CSRF_TOKEN_PATTERN.test(payload.csrf_token)
+          ) {
+            throw new ApiError(
+              'The CSRF endpoint returned an invalid token.',
+              response.status,
+              'invalid_csrf_token',
+            );
+          }
+          csrfToken = payload.csrf_token;
+          storeCsrfToken(csrfToken);
+          return csrfToken;
+        }
+
+        const code = payload && typeof payload.error === 'string' ? payload.error : '';
+        const error = new ApiError(
+          payload && typeof payload.message === 'string'
+            ? payload.message
+            : `CSRF token request failed (HTTP ${response.status})`,
+          response.status,
+          code,
+        );
+        if (response.status === 401) clearCsrfToken();
+        if (response.status < 500 && response.status !== 429) throw error;
+        lastError = error;
+      } catch (error) {
+        if (error instanceof ApiError && error.status < 500 && error.status !== 429) {
+          throw error;
+        }
+        lastError = error;
+      }
+
+      if (attempt + 1 < TOKEN_ENDPOINT_RETRIES) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, TOKEN_RETRY_BASE_DELAY_MS * 2 ** attempt),
+        );
       }
     }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new ApiError(
+          'Unable to acquire a CSRF token after bounded retries.',
+          0,
+          'csrf_token_unavailable',
+        );
+  }
+
+  function refreshCsrfToken(): Promise<string> {
+    if (!csrfRefreshPromise) {
+      csrfRefreshPromise = fetchCsrfToken().finally(() => {
+        csrfRefreshPromise = null;
+      });
+    }
+    return csrfRefreshPromise;
   }
 
   async function request<T>(
     path: string,
     options: RequestInit = {},
     fleetRoute = false,
+    retryCsrf = true,
   ): Promise<T> {
     const method = (options.method || 'GET').toUpperCase();
     const headers = new Headers(options.headers);
     const isLogin = path === '/auth/login';
+    const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
+
     if (options.body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !isLogin) {
+    if (isMutation && !isLogin) {
       const cookieToken = typeof document === 'undefined' ? '' : readCsrfCookie(document.cookie);
-      const csrf = csrfToken || cookieToken;
-      if (csrf) headers.set('X-CSRF-Token', csrf);
+      const token = csrfToken || readStoredCsrfToken() || cookieToken || (await refreshCsrfToken());
+      headers.set(CSRF_HEADER, token);
     }
 
     const requestUrl = fleetRoute && base.endsWith('/api') ? base.slice(0, -4) + path : base + path;
@@ -75,27 +210,47 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
       headers,
       credentials: 'include',
     });
-    if (response.status === 401 && !isLogin) csrfToken = '';
-    if (response.status === 401 && !isLogin && typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('bms:unauthorized'));
-    }
-    if (!response.ok) {
-      let message = `Request failed (HTTP ${response.status})`;
-      try {
-        const payload = (await response.json()) as {
-          error?: string;
-          message?: string;
-        };
-        message = payload.message || payload.error || message;
-      } catch {
-        /* Non-JSON error response. */
+
+    if (response.status === 401 && !isLogin) {
+      clearCsrfToken();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('bms:unauthorized'));
       }
-      throw new ApiError(message, response.status);
     }
-    if (response.status === 204) return undefined as T;
-    const payload = (await response.json()) as T;
+
+    const payload = await responsePayload(response);
+    if (!response.ok) {
+      if (retryCsrf && isMutation && !isLogin && isCsrfFailure(response.status, payload)) {
+        const refreshedToken = await refreshCsrfToken();
+        const retryHeaders = new Headers(options.headers);
+        if (options.body && !retryHeaders.has('Content-Type')) {
+          retryHeaders.set('Content-Type', 'application/json');
+        }
+        retryHeaders.set(CSRF_HEADER, refreshedToken);
+        return request<T>(path, { ...options, headers: retryHeaders }, fleetRoute, false);
+      }
+
+      const body =
+        payload && typeof payload === 'object'
+          ? (payload as { error?: unknown; code?: unknown; message?: unknown })
+          : {};
+      throw new ApiError(
+        typeof body.message === 'string'
+          ? body.message
+          : typeof body.error === 'string'
+            ? body.error
+            : `Request failed (HTTP ${response.status})`,
+        response.status,
+        typeof body.code === 'string'
+          ? body.code
+          : typeof body.error === 'string'
+            ? body.error
+            : '',
+      );
+    }
+
     rememberCsrfToken(payload);
-    return payload;
+    return payload as T;
   }
 
   return {
@@ -105,14 +260,19 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
         method: 'POST',
         body: JSON.stringify({ username, password }),
       }),
-    session: () => request<SessionResponse>('/auth/me'),
+    session: async () => {
+      const session = await request<SessionResponse>('/auth/me');
+      await refreshCsrfToken();
+      return session;
+    },
+    csrfToken: () => refreshCsrfToken(),
     logout: async () => {
       try {
         return await request<{ authenticated: false }>('/auth/logout', {
           method: 'POST',
         });
       } finally {
-        csrfToken = '';
+        clearCsrfToken();
       }
     },
     telemetry: () => request<TelemetryResponse>('/data'),
@@ -130,10 +290,7 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     fleetRegister: (battery: FleetRegistrationRequest) =>
       request<FleetMutationResponse>(
         '/api/fleet/batteries',
-        {
-          method: 'POST',
-          body: JSON.stringify(battery),
-        },
+        { method: 'POST', body: JSON.stringify(battery) },
         true,
       ),
     fleetRemove: (id: string) =>

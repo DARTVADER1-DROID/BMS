@@ -67,10 +67,6 @@ static enum MHD_Result handle_register(
     struct MHD_Connection *connection,
     const char *body)
 {
-    if (!auth_validate_csrf(connection)) {
-        return send_error(context, connection, 403, "csrf_failed");
-    }
-
     cJSON *json = cJSON_Parse(body != NULL ? body : "");
     const char *id = NULL;
     const char *name = NULL;
@@ -206,10 +202,6 @@ static enum MHD_Result handle_control(
     const char *id,
     const char *action)
 {
-    if (!auth_validate_csrf(connection)) {
-        return send_error(context, connection, 403, "csrf_failed");
-    }
-
     BmsState state = strcmp(action, "charge") == 0
                          ? BMS_CHARGING
                          : strcmp(action, "discharge") == 0 ? BMS_DISCHARGING : BMS_IDLE;
@@ -235,6 +227,17 @@ enum MHD_Result fleet_routes_handle(
 
     if (context->fleet == NULL) {
         return send_error(context, connection, 503, "fleet_unavailable");
+    }
+
+    bool state_changing =
+        strcmp(method, MHD_HTTP_METHOD_POST) == 0 ||
+        strcmp(method, MHD_HTTP_METHOD_PUT) == 0 ||
+        strcmp(method, MHD_HTTP_METHOD_PATCH) == 0 ||
+        strcmp(method, MHD_HTTP_METHOD_DELETE) == 0;
+    bool device_telemetry = strcmp(method, MHD_HTTP_METHOD_POST) == 0
+        && strstr(url, "/telemetry") != NULL;
+    if (state_changing && !device_telemetry && !auth_validate_csrf(connection)) {
+        return send_error(context, connection, 403, "csrf_failed");
     }
 
     if (strcmp(url, base) == 0) {
@@ -266,10 +269,6 @@ enum MHD_Result fleet_routes_handle(
 
     if (separator == NULL) {
         if (strcmp(method, MHD_HTTP_METHOD_DELETE) == 0) {
-            if (!auth_validate_csrf(connection)) {
-                return send_error(context, connection, 403, "csrf_failed");
-            }
-
             FleetResult result = fleet_unregister(context->fleet, id);
             if (result == FLEET_OK) {
                 return send_error(context, connection, 200, "battery_removed");

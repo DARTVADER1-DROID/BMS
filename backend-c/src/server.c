@@ -104,7 +104,7 @@ static enum MHD_Result handle_request(
         return http_send_response(&server_context, connection, 204, "");
     }
 
-    if (strncmp(url, "/auth/", 6) == 0) {
+    if (strncmp(url, "/auth/", 6) == 0 || strcmp(url, "/csrf-token") == 0) {
         return auth_routes_handle(&server_context, connection, url, method, body);
     }
 
@@ -136,7 +136,14 @@ static enum MHD_Result handle_request(
         return read_routes_handle(&server_context, connection, url);
     }
 
-    if (strcmp(method, MHD_HTTP_METHOD_POST) != 0) {
+    if (strcmp(method, MHD_HTTP_METHOD_POST) == 0 && strcmp(url, "/update") == 0) {
+        return telemetry_routes_update(&server_context, connection, body);
+    }
+
+    if (strcmp(method, MHD_HTTP_METHOD_POST) != 0
+        && strcmp(method, MHD_HTTP_METHOD_PUT) != 0
+        && strcmp(method, MHD_HTTP_METHOD_PATCH) != 0
+        && strcmp(method, MHD_HTTP_METHOD_DELETE) != 0) {
         return http_send_response(
             &server_context,
             connection,
@@ -145,12 +152,17 @@ static enum MHD_Result handle_request(
         );
     }
 
-    if (strcmp(url, "/update") == 0) {
-        return telemetry_routes_update(&server_context, connection, body);
-    }
-
     if (!auth_validate_csrf(connection)) {
         return http_send_response(&server_context, connection, 403, "{\"error\":\"csrf_failed\"}");
+    }
+
+    if (strcmp(method, MHD_HTTP_METHOD_POST) != 0) {
+        return http_send_response(
+            &server_context,
+            connection,
+            405,
+            "{\"error\":\"method_not_allowed\"}"
+        );
     }
 
     return control_routes_handle(&server_context, connection, url);

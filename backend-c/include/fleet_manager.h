@@ -52,6 +52,7 @@ typedef struct {
     char name[BMS_FLEET_NAME_MAX + 1];
     unsigned char token_hash[32];
     uint64_t last_sequence;
+    int64_t last_seen_unix;
     bool has_sequence;
     pthread_mutex_t telemetry_lock;
     Bms bms;

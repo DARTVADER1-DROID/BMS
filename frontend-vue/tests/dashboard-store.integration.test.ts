@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
   fleetGet: vi.fn(),
+  fleetControl: vi.fn(),
 }));
 const fleet = vi.hoisted(() => ({
   state: { selectedId: 'pack-1' },
@@ -44,6 +45,8 @@ describe('selected battery dashboard store', () => {
     fleet.runControl.mockResolvedValue(undefined);
     api.fleetGet.mockReset();
     api.fleetGet.mockResolvedValue(snapshot);
+    api.fleetControl.mockReset();
+    api.fleetControl.mockResolvedValue({ message: 'accepted' });
   });
 
   afterEach(() => {
@@ -142,7 +145,7 @@ describe('selected battery dashboard store', () => {
     const store = await loadStore();
     await expect(store.runCommand('stop')).resolves.toBe('stop command accepted');
 
-    expect(fleet.runControl).toHaveBeenCalledWith('pack-1', 'stop');
+    expect(api.fleetControl).toHaveBeenCalledWith('pack-1', 'stop');
     expect(api.fleetGet).toHaveBeenCalledTimes(1);
   });
 });

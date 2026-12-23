@@ -31,7 +31,7 @@ The sequence must be a strictly increasing non-negative integer for that device 
 ## Read and control
 
 - GET /api/fleet/batteries — list all registered batteries.
-- GET /api/fleet/batteries/{id} — one battery snapshot, including rated capacity, accumulated discharge Ah and EFC.
+- GET /api/fleet/batteries/{id} — one battery snapshot, including rated capacity, configured current polarity, last telemetry receipt time, accumulated discharge Ah and EFC.
 - POST /api/fleet/batteries/{id}/cycles/reset — reset EFC state; requires CSRF and a session username matching BMS_ADMIN_USERNAME. Writes requested/completed audit records to cycle-audit.jsonl.
 - POST /api/fleet/batteries/{id}/charge — start charging.
 - POST /api/fleet/batteries/{id}/discharge — start discharging.

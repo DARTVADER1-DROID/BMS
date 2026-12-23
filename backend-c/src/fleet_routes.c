@@ -60,6 +60,7 @@ static void add_snapshot(cJSON *json, const BmsFleetSnapshot *snapshot)
     cJSON_AddNumberToObject(json, "current", snapshot->current);
     cJSON_AddNumberToObject(json, "temperature", snapshot->temperature);
     cJSON_AddNumberToObject(json, "last_seen", snapshot->last_seen);
+    cJSON_AddNumberToObject(json, "last_seen_unix", (double)snapshot->last_seen_unix);
     cJSON_AddNumberToObject(json, "cycle_count", (double)snapshot->cycle_count);
     cJSON_AddNumberToObject(json, "rated_capacity_ah", snapshot->rated_capacity_ah);
     cJSON_AddNumberToObject(json, "accumulated_discharge_ah", snapshot->accumulated_discharge_ah);

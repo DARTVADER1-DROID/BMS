@@ -25,6 +25,7 @@ const snapshot = {
   current: 2.1,
   temperature: 28,
   last_seen: 12,
+  last_seen_unix: 1760000000,
   cycle_count: 12,
   rated_capacity_ah: 10,
   accumulated_discharge_ah: 2.5,

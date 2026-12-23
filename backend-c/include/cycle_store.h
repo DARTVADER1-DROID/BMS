@@ -20,12 +20,14 @@ void cycle_store_destroy(CycleStore *store);
 bool cycle_store_load(
     CycleStore *store,
     const char *battery_id,
-    CycleCounter *counter
+    CycleCounter *counter,
+    int discharge_current_sign
 );
 bool cycle_store_save(
     CycleStore *store,
     const char *battery_id,
-    const CycleCounter *counter
+    const CycleCounter *counter,
+    int discharge_current_sign
 );
 bool cycle_store_append_reset_audit(
     CycleStore *store,

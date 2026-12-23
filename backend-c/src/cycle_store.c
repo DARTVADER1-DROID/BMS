@@ -99,6 +99,7 @@ bool cycle_store_load(
     FILE *file;
     size_t bytes_read;
     cJSON *document = NULL;
+    cJSON *schema_item;
     cJSON *id_item;
     cJSON *capacity_item;
     cJSON *completed_item;
@@ -120,7 +121,7 @@ bool cycle_store_load(
     }
 
     bytes_read = fread(buffer, 1U, sizeof(buffer) - 1U, file);
-    if (ferror(file) != 0 || !feof(file)) {
+    if (ferror(file) != 0 || fgetc(file) != EOF) {
         fclose(file);
         pthread_mutex_unlock(&store->lock);
         return false;
@@ -131,13 +132,15 @@ bool cycle_store_load(
     document = cJSON_ParseWithLength(buffer, bytes_read);
     if (document == NULL || !cJSON_IsObject(document)) goto cleanup;
 
+    schema_item = cJSON_GetObjectItemCaseSensitive(document, "schema_version");
     id_item = cJSON_GetObjectItemCaseSensitive(document, "battery_id");
     capacity_item = cJSON_GetObjectItemCaseSensitive(document, "rated_capacity_ah");
     completed_item = cJSON_GetObjectItemCaseSensitive(document, "completed_cycles");
     accumulated_item = cJSON_GetObjectItemCaseSensitive(document, "accumulated_discharge_ah");
     rejected_item = cJSON_GetObjectItemCaseSensitive(document, "rejected_samples");
 
-    if (!cJSON_IsString(id_item) || strcmp(id_item->valuestring, battery_id) != 0
+    if (!cJSON_IsNumber(schema_item) || schema_item->valuedouble != 1.0
+        || !cJSON_IsString(id_item) || strcmp(id_item->valuestring, battery_id) != 0
         || !cJSON_IsNumber(capacity_item) || !cJSON_IsNumber(completed_item)
         || !cJSON_IsNumber(accumulated_item)
         || !cJSON_IsNumber(rejected_item)
@@ -286,8 +289,9 @@ bool cycle_store_append_reset_audit(
         if (*cursor < 32U || *cursor == 127U) return false;
     }
 
-    if (snprintf(path, sizeof(path), "%s/cycle-audit.jsonl", store->directory)
-        >= (int)sizeof(path)) {
+    const int audit_path_length = snprintf(
+        path, sizeof(path), "%s/cycle-audit.jsonl", store->directory);
+    if (audit_path_length < 0 || (size_t)audit_path_length >= sizeof(path)) {
         return false;
     }
 

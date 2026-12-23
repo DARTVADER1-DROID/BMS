@@ -31,6 +31,7 @@ const battery = {
   current: 0.1,
   temperature: 25,
   last_seen: 1,
+  last_seen_unix: 1760000000,
   cycle_count: 0,
   rated_capacity_ah: 10,
   accumulated_discharge_ah: 0,

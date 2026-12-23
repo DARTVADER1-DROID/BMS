@@ -422,7 +422,9 @@ FleetResult fleet_reset_cycles(
     }
 
     cycle_counter_reset(&entry->cycle_counter);
-    if (!cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter)) {
+    if (!cycle_store_save(
+            &fleet->cycle_store, id, &entry->cycle_counter,
+            entry->discharge_current_sign)) {
         entry->cycle_counter = previous;
         (void)cycle_store_append_reset_audit(
             &fleet->cycle_store, id, actor, "failed",
@@ -439,7 +441,8 @@ FleetResult fleet_reset_cycles(
             previous.rated_capacity_ah)) {
         entry->cycle_counter = previous;
         const bool restored = cycle_store_save(
-            &fleet->cycle_store, id, &entry->cycle_counter);
+            &fleet->cycle_store, id, &entry->cycle_counter,
+            entry->discharge_current_sign);
         (void)cycle_store_append_reset_audit(
             &fleet->cycle_store, id, actor,
             restored ? "rolled_back" : "rollback_failed",

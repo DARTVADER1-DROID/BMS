@@ -37,9 +37,11 @@ int main(void)
     assert(fleet_update_telemetry(
                &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 10, 1) == FLEET_OK);
     assert(fleet_update_telemetry(
-               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 11, 1) == FLEET_ERR_REPLAY);
+               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 11, 2) == FLEET_OK);
     assert(fleet_update_telemetry(
-               &fleet, "pack-1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 3.7, 0, 25, 12, 2) ==
+               &fleet, "pack-1", DEVICE_TOKEN, 3.7, 1.0, 25, 12, 1) == FLEET_ERR_REPLAY);
+    assert(fleet_update_telemetry(
+               &fleet, "pack-1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", 3.7, 0, 25, 13, 3) ==
            FLEET_ERR_UNAUTHORIZED);
 
     assert(fleet_control(&fleet, "pack-1", BMS_CHARGING) == FLEET_OK);

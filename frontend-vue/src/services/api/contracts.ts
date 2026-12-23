@@ -52,6 +52,10 @@ export interface FleetBatteryResponse {
   temperature: number;
   last_seen: number;
   cycle_count: number;
+  soc?: number | null;
+  soh?: number | null;
+  rul?: number | null;
+  warning?: string;
 }
 export interface FleetListResponse {
   batteries: FleetBatteryResponse[];

@@ -40,7 +40,7 @@ int main(void)
 
     assert(!cycle_store_load(&store, "pack-1", &restored, -1));
     assert(cycle_store_load(&store, "missing-pack", &restored, 1));
-    assert(!cycle_store_save(&store, "../outside", &restored));
+    assert(!cycle_store_save(&store, "../outside", &restored, 1));
     assert(cycle_store_append_reset_audit(
         &store, "pack-1", "test-admin", "completed", 3U, 2.5, 10.0));
 

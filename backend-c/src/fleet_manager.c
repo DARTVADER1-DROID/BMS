@@ -245,7 +245,7 @@ FleetResult fleet_register(
         OPENSSL_cleanse(digest, sizeof(digest));
         return FLEET_ERR_INVALID;
     }
-    if (!cycle_store_load(&fleet->cycle_store, id, &entry->cycle_counter)) {
+    if (!cycle_store_load(&fleet->cycle_store, id, &entry->cycle_counter, config->discharge_current_sign)) {
         pthread_mutex_destroy(&entry->telemetry_lock);
         OPENSSL_cleanse(entry, sizeof(*entry));
         pthread_rwlock_unlock(&fleet->lock);
@@ -368,7 +368,7 @@ FleetResult fleet_update_telemetry(
         if (counter_result == CYCLE_COUNTER_OK
             || counter_result == CYCLE_COUNTER_TIME_GAP
             || counter_result == CYCLE_COUNTER_INVALID_SAMPLE) {
-            if (cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter)) {
+            if (cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter, entry->discharge_current_sign)) {
                 entry->last_sequence = sequence;
                 entry->has_sequence = true;
                 entry->last_seen_unix = (int64_t)time(NULL);

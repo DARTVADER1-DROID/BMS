@@ -394,6 +394,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
             "soc_voltage_max": 4.2,
             "rated_useful_life": 1000,
             "rated_capacity_ah": 10.0,
+            "discharge_current_sign": 1,
             "control_enabled": False,
         }
         status, _, _ = self.request(

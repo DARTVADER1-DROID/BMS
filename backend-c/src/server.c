@@ -104,7 +104,7 @@ static enum MHD_Result handle_request(
         return http_send_response(&server_context, connection, 204, "");
     }
 
-    if (strncmp(url, "/auth/", 6) == 0) {
+    if (strncmp(url, "/auth/", 6) == 0 || strcmp(url, "/csrf-token") == 0) {
         return auth_routes_handle(&server_context, connection, url, method, body);
     }
 

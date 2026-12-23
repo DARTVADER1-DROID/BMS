@@ -15,6 +15,8 @@ const contextReady = computed(
 const canStart = computed(
   () =>
     contextReady.value &&
+    state.connected &&
+    !state.stale &&
     state.controlEnabled &&
     state.hardwareConnected &&
     state.safe &&
@@ -23,6 +25,7 @@ const canStart = computed(
 const canStop = computed(
   () =>
     contextReady.value &&
+    state.connected &&
     state.controlEnabled &&
     state.batteryState !== 'idle',
 );
@@ -73,7 +76,7 @@ async function command(name: 'charge' | 'discharge' | 'stop'): Promise<void> {
   <template v-else>
     <p v-if="state.error" class="notice notice-error" role="alert">{{ state.error }}</p>
     <p v-if="state.stale" class="notice notice-warn" role="status">
-      OFFLINE / STALE — Showing the last known readings for this battery. Last received by this
+      OFFLINE / STALE — Showing the last known readings for this battery. Last snapshot retrieved by this
       dashboard: {{ state.lastUpdated?.toLocaleTimeString() ?? 'unknown' }}. Hardware controls are
       disabled except an eligible stop command.
     </p>

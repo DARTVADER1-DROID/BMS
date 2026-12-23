@@ -132,3 +132,29 @@ test('rejects unsafe production proxy configuration', () => {
   );
   fs.rmSync(distDir, { recursive: true, force: true });
 });
+
+test('forwards PUT and PATCH requests to the API upstream', async () => {
+  const distDir = createDist();
+  const methods = [];
+  const upstream = http.createServer((request, response) => {
+    methods.push(request.method);
+    request.resume();
+    response.writeHead(204);
+    response.end();
+  });
+  const upstreamBase = await listen(upstream);
+  const base = await listen(
+    createDashboardServer({
+      distDir,
+      apiOrigin: upstreamBase,
+      proxySecret: TEST_PROXY_SECRET,
+    }),
+  );
+
+  for (const method of ['PUT', 'PATCH']) {
+    const response = await fetch(base + '/api/fleet/batteries/test', { method });
+    assert.equal(response.status, 204);
+  }
+  assert.deepEqual(methods, ['PUT', 'PATCH']);
+  fs.rmSync(distDir, { recursive: true, force: true });
+});

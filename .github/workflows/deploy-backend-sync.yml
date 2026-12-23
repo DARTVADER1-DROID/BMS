@@ -19,8 +19,22 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 1
+          fetch-depth: 0
 
-      - name: Update the Render deployment ref
+      - name: Sync only the tested C backend to the Render deployment ref
+        env:
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          git push origin HEAD:refs/heads/rewrite/c-backend --force
+          set -Eeuo pipefail
+          git fetch origin refs/heads/rewrite/c-backend:refs/remotes/origin/rewrite/c-backend
+          git switch --create render-backend-sync refs/remotes/origin/rewrite/c-backend
+          git checkout "$SOURCE_SHA" -- backend-c
+          git add backend-c
+          if git diff --cached --quiet; then
+            echo "No backend-c changes to deploy."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync tested C backend from main $SOURCE_SHA"
+          git push origin HEAD:refs/heads/rewrite/c-backend

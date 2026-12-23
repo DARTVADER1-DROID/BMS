@@ -32,11 +32,12 @@ The build explicitly installs development dependencies because TypeScript/Vue ty
 
 **Root cause:** The browser correctly withheld access to the API-host cookie; the frontend's CSRF-token acquisition path assumed the cookie was readable from the dashboard origin. This was a token-propagation defect, not a reason to weaken cookie scope or credentialed CORS.
 
-**Fix:**
-- Authenticated `/auth/me` now returns the CSRF token associated with the validated session.
-- The frontend captures only a 64-character hexadecimal `csrf_token` from successful JSON responses and keeps it in the API client's memory.
-- Mutating requests prefer that in-memory token and fall back to the readable cookie for same-origin deployments.
-- The token is cleared on unauthorized responses and logout. It is never written to localStorage, sessionStorage, or other persistent browser storage.
+**Fix and current token lifecycle:**
+- Authenticated `GET /csrf-token` returns the CSRF token only when both the signed session and matching session-bound CSRF cookie are valid. The dashboard proxy exposes this as `GET /api/csrf-token`.
+- Login returns the initial token; application session restoration fetches the dedicated endpoint on every startup and refreshes the current tab's sessionStorage value.
+- The frontend stores the 64-character hexadecimal token in `sessionStorage`, attaches it to every state-changing request, and clears it on logout or an unauthorized session response.
+- The C backend derives the CSRF token from the signed session cookie using a keyed HMAC. A CSRF cookie from another session is rejected, even if its matching header is supplied.
+- On an explicit `403 csrf_failed`, the central API client performs one shared refresh and retries each original mutation once. Token endpoint transient failures use bounded exponential backoff.
 - The same-origin dashboard proxy forwards `X-CSRF-Token` to the API unchanged.
 
 **Regression coverage:** API-client tests verify token use from the login response and restoration from the authenticated session response. Browser E2E tests exercise fleet registration/removal against the real C backend. The production release must keep the API and dashboard versions compatible and complete the browser acceptance checks in the release procedure below.

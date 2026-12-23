@@ -179,6 +179,55 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, _, _ = self.request("GET", "/data", headers=self.dashboard_headers())
         self.assertEqual(status, 200)
 
+    def test_dedicated_csrf_endpoint_requires_the_matching_authenticated_session(self):
+        status, body, _ = self.request(
+            "GET", "/csrf-token", headers=self.dashboard_headers()
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body.get("csrf_token"), self.csrf_token)
+
+        status, _, _ = self.request("GET", "/csrf-token")
+        self.assertEqual(status, 401)
+
+        status, second_login, second_headers = self.request(
+            "POST",
+            "/auth/login",
+            {"username": USERNAME, "password": PASSWORD},
+        )
+        self.assertEqual(status, 200)
+        second_session = next(
+            cookie.split(";", 1)[0]
+            for cookie in second_headers.get_all("Set-Cookie", [])
+            if cookie.startswith("__Host-bms_session=")
+        )
+        second_csrf = second_login["csrf_token"]
+        mixed_cookies = f"{self.cookie_header.split(';', 1)[0]}; __Host-bms_csrf={second_csrf}"
+
+        status, _, _ = self.request(
+            "GET", "/csrf-token", headers={"Cookie": mixed_cookies}
+        )
+        self.assertEqual(status, 401)
+
+        status, body, _ = self.request(
+            "POST",
+            "/cycles?count=123",
+            headers={
+                "Cookie": mixed_cookies,
+                "X-CSRF-Token": second_csrf,
+            },
+        )
+        self.assertEqual(status, 403)
+        self.assertEqual(body.get("error"), "csrf_failed")
+
+        # The other valid session remains valid; the test above only mixed its
+        # CSRF cookie with a different session cookie.
+        status, _, _ = self.request(
+            "GET",
+            "/csrf-token",
+            headers={"Cookie": f"{second_session}; __Host-bms_csrf={second_csrf}"},
+        )
+        self.assertEqual(status, 200)
+
     def test_tampered_session_cookie_is_rejected(self):
         session_name, session_value = self.cookie_header.split(";", 1)[0].split("=", 1)
         replacement = "A" if session_value[0] != "A" else "B"
@@ -266,6 +315,45 @@ class BmsHttpIntegrationTests(unittest.TestCase):
             },
         )
         self.assertEqual(status, 403)
+
+    def test_all_state_changing_verbs_require_csrf_before_route_rejection(self):
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                status, body, _ = self.request(
+                    method, "/charge", headers=self.dashboard_headers()
+                )
+                self.assertEqual(status, 403)
+                self.assertEqual(body.get("error"), "csrf_failed")
+
+                status, _, _ = self.request(
+                    method,
+                    "/charge",
+                    headers={
+                        **self.dashboard_headers(),
+                        "X-CSRF-Token": self.csrf_token,
+                    },
+                )
+                if method == "POST":
+                    self.assertEqual(status, 503)
+                else:
+                    self.assertEqual(status, 405)
+
+    def test_fleet_routes_enforce_csrf_for_every_browser_mutation_verb(self):
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            with self.subTest(method=method):
+                status, body, _ = self.request(
+                    method,
+                    "/api/fleet/batteries",
+                    headers=self.dashboard_headers(),
+                )
+                self.assertEqual(status, 403)
+                self.assertEqual(body.get("error"), "csrf_failed")
+
+        status, fleet, _ = self.request(
+            "GET", "/api/fleet/batteries", headers=self.dashboard_headers()
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(fleet.get("count"), 0)
 
     def test_all_authenticated_read_routes_return_valid_json(self):
         for path in ("/state", "/state-hardware", "/hardware_connection", "/s_o_c", "/s_o_h", "/r_u_l"):
@@ -370,7 +458,18 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, _, _ = self.request("GET", "/this-route-does-not-exist", headers=self.dashboard_headers())
         self.assertEqual(status, 404)
 
-        status, _, _ = self.request("PUT", "/data", headers=self.dashboard_headers())
+        status, body, _ = self.request("PUT", "/data", headers=self.dashboard_headers())
+        self.assertEqual(status, 403)
+        self.assertEqual(body.get("error"), "csrf_failed")
+
+        status, _, _ = self.request(
+            "PUT",
+            "/data",
+            headers={
+                **self.dashboard_headers(),
+                "X-CSRF-Token": self.csrf_token,
+            },
+        )
         self.assertEqual(status, 405)
 
 

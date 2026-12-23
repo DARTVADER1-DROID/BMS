@@ -229,6 +229,75 @@ static bool read_cookie(
     const char *cookie_name,
     char *output,
     size_t output_size
+);
+
+static bool derive_csrf_token(
+    const char *session_cookie,
+    char *output,
+    size_t output_size
+)
+{
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int digest_length = 0;
+    char payload[384];
+    int payload_length;
+    bool success = false;
+
+    if (session_cookie == NULL || output == NULL || output_size < AUTH_HEX_SIZE
+        || session_secret_length == 0) {
+        return false;
+    }
+
+    payload_length = snprintf(payload, sizeof(payload), "bms-csrf-v1:%s", session_cookie);
+    if (payload_length < 0 || (size_t)payload_length >= sizeof(payload)) {
+        OPENSSL_cleanse(payload, sizeof(payload));
+        return false;
+    }
+
+    if (HMAC(EVP_sha256(), session_secret, (int)session_secret_length,
+             (const unsigned char *)payload, (size_t)payload_length,
+             digest, &digest_length) != NULL
+        && digest_length == AUTH_TOKEN_BYTES
+        && to_hex(digest, AUTH_TOKEN_BYTES, output, output_size)) {
+        success = true;
+    }
+
+    OPENSSL_cleanse(payload, sizeof(payload));
+    OPENSSL_cleanse(digest, sizeof(digest));
+    return success;
+}
+
+static bool session_csrf_cookie_matches(
+    struct MHD_Connection *connection,
+    char *csrf_token,
+    size_t csrf_token_size
+)
+{
+    char session_cookie[320];
+    char expected[AUTH_HEX_SIZE];
+    bool valid = false;
+
+    if (!read_cookie(connection, AUTH_COOKIE_NAME, session_cookie, sizeof(session_cookie))
+        || !read_cookie(connection, AUTH_CSRF_COOKIE_NAME, csrf_token, csrf_token_size)
+        || !derive_csrf_token(session_cookie, expected, sizeof(expected))) {
+        OPENSSL_cleanse(session_cookie, sizeof(session_cookie));
+        OPENSSL_cleanse(expected, sizeof(expected));
+        return false;
+    }
+
+    valid = strlen(csrf_token) == 64
+        && CRYPTO_memcmp(csrf_token, expected, 64) == 0;
+    OPENSSL_cleanse(session_cookie, sizeof(session_cookie));
+    OPENSSL_cleanse(expected, sizeof(expected));
+    if (!valid) OPENSSL_cleanse(csrf_token, csrf_token_size);
+    return valid;
+}
+
+static bool read_cookie(
+    struct MHD_Connection *connection,
+    const char *cookie_name,
+    char *output,
+    size_t output_size
 )
 {
     const char *cookie_value;
@@ -352,7 +421,6 @@ bool auth_create_session(
 )
 {
     unsigned char nonce[AUTH_TOKEN_BYTES];
-    unsigned char csrf_random[AUTH_TOKEN_BYTES];
     unsigned char signature[EVP_MAX_MD_SIZE];
     unsigned int signature_length = 0;
     char nonce_hex[AUTH_HEX_SIZE];
@@ -364,14 +432,14 @@ bool auth_create_session(
     if (!auth_ready || username == NULL
         || strcmp(username, configured_username) != 0
         || RAND_bytes(nonce, (int)sizeof(nonce)) != 1
-        || RAND_bytes(csrf_random, (int)sizeof(csrf_random)) != 1) {
+        ) {
         return false;
     }
 
     if (csrf_cookie_size < AUTH_HEX_SIZE
         || session_cookie_size < 256
         || !to_hex(nonce, sizeof(nonce), nonce_hex, sizeof(nonce_hex))
-        || !to_hex(csrf_random, sizeof(csrf_random), csrf_cookie, csrf_cookie_size)) {
+        ) {
         return false;
     }
 
@@ -402,12 +470,13 @@ bool auth_create_session(
             "%s.%s",
             payload,
             signature_hex
-        ) >= (int)session_cookie_size) {
+        ) >= (int)session_cookie_size
+        || !derive_csrf_token(session_cookie, csrf_cookie, csrf_cookie_size)) {
+        OPENSSL_cleanse(session_cookie, session_cookie_size);
         return false;
     }
 
     OPENSSL_cleanse(nonce, sizeof(nonce));
-    OPENSSL_cleanse(csrf_random, sizeof(csrf_random));
     OPENSSL_cleanse(signature, sizeof(signature));
     return true;
 }
@@ -636,32 +705,20 @@ bool auth_read_csrf_token(struct MHD_Connection *connection, char *token, size_t
 {
     if (token == NULL || token_size < AUTH_HEX_SIZE
         || !auth_validate_request(connection)
-        || !read_cookie(connection, AUTH_CSRF_COOKIE_NAME, token, token_size)
-        || strlen(token) != 64) {
+        || !session_csrf_cookie_matches(connection, token, token_size)) {
         if (token != NULL && token_size > 0) OPENSSL_cleanse(token, token_size);
         return false;
-    }
-    for (size_t i = 0; i < 64; i++) {
-        if (!isxdigit((unsigned char)token[i])) {
-            OPENSSL_cleanse(token, token_size);
-            return false;
-        }
     }
     return true;
 }
 
 bool auth_validate_csrf(struct MHD_Connection *connection)
 {
-    char cookie_token[AUTH_HEX_SIZE];
+    char session_token[AUTH_HEX_SIZE];
     const char *header_token;
+    bool valid;
 
-    if (!auth_validate_request(connection)
-        || !read_cookie(
-            connection,
-            AUTH_CSRF_COOKIE_NAME,
-            cookie_token,
-            sizeof(cookie_token)
-        )) {
+    if (!auth_read_csrf_token(connection, session_token, sizeof(session_token))) {
         return false;
     }
 
@@ -670,12 +727,10 @@ bool auth_validate_csrf(struct MHD_Connection *connection)
         MHD_HEADER_KIND,
         "X-CSRF-Token"
     );
-
-    if (header_token == NULL || strlen(header_token) != 64) {
-        return false;
-    }
-
-    return CRYPTO_memcmp(cookie_token, header_token, 64) == 0;
+    valid = header_token != NULL && strlen(header_token) == 64
+        && CRYPTO_memcmp(session_token, header_token, 64) == 0;
+    OPENSSL_cleanse(session_token, sizeof(session_token));
+    return valid;
 }
 
 void auth_clear_secrets(void)

@@ -139,9 +139,7 @@ async function refresh(): Promise<void> {
       state.connected = false;
       state.stale = true;
       state.error =
-        error instanceof Error
-          ? error.message
-          : 'Unable to refresh the selected battery snapshot.';
+        error instanceof Error ? error.message : 'Unable to refresh the selected battery snapshot.';
     }
   } finally {
     if (currentGeneration === requestGeneration) {
@@ -186,10 +184,20 @@ function setPollInterval(milliseconds: number): void {
 async function runCommand(command: 'charge' | 'discharge' | 'stop'): Promise<string> {
   const batteryId = fleet.state.selectedId;
   if (!batteryId) throw new Error('Select a battery in Fleet before issuing a command.');
-  if (state.batteryId !== batteryId) throw new Error('Wait for the selected battery snapshot to load.');
+  if (state.batteryId !== batteryId)
+    throw new Error('Wait for the selected battery snapshot to load.');
   if (!state.controlEnabled) throw new Error('Controls are not commissioned for this battery.');
-  if (command !== 'stop' && (!state.connected || state.stale || !state.hardwareConnected || !state.safe || state.batteryState !== 'idle')) {
-    throw new Error('Charge and discharge require a fresh, online, safe battery in the idle state.');
+  if (
+    command !== 'stop' &&
+    (!state.connected ||
+      state.stale ||
+      !state.hardwareConnected ||
+      !state.safe ||
+      state.batteryState !== 'idle')
+  ) {
+    throw new Error(
+      'Charge and discharge require a fresh, online, safe battery in the idle state.',
+    );
   }
   await api.fleetControl(batteryId, command);
   await refresh();
@@ -197,7 +205,9 @@ async function runCommand(command: 'charge' | 'discharge' | 'stop'): Promise<str
 }
 
 async function updateCycleCount(_count: number): Promise<string> {
-  throw new Error('Manual cycle-count editing is disabled. Cycle count is intended to be measured automatically.');
+  throw new Error(
+    'Manual cycle-count editing is disabled. Cycle count is intended to be measured automatically.',
+  );
 }
 
 export function useDashboardStore() {

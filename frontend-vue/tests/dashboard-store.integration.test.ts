@@ -108,7 +108,10 @@ describe('selected battery dashboard store', () => {
   it('ignores a response for a battery that is no longer selected', async () => {
     let resolveSnapshot: ((value: typeof snapshot) => void) | undefined;
     api.fleetGet.mockImplementationOnce(
-      () => new Promise((resolve) => { resolveSnapshot = resolve; }),
+      () =>
+        new Promise((resolve) => {
+          resolveSnapshot = resolve;
+        }),
     );
     const store = await loadStore();
     const pending = store.refresh();

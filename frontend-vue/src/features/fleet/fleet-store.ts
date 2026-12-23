@@ -40,7 +40,8 @@ function friendlyError(error: unknown): string {
     safety_interlock: 'The backend safety interlock rejected this operation.',
     control_not_commissioned: 'Controls have not been commissioned for this battery.',
     bms_operation_rejected: 'The BMS rejected this operation.',
-    cycle_state_persistence_failed: 'The backend could not persist cycle-count state. Check its durable data directory.',
+    cycle_state_persistence_failed:
+      'The backend could not persist cycle-count state. Check its durable data directory.',
   };
   return messages[error.message] || error.message;
 }

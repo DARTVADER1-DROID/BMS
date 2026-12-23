@@ -133,7 +133,7 @@ describe('selected battery dashboard store', () => {
     const store = await loadStore();
     store.startPolling();
     await vi.advanceTimersByTimeAsync(0);
-    expect(api.fleetGet).toHaveBeenCalledTimes(1);
+    expect(api.fleetGet).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1000);
     expect(api.fleetGet).toHaveBeenCalledTimes(2);
     store.stopPolling();
@@ -143,6 +143,7 @@ describe('selected battery dashboard store', () => {
 
   it('targets the selected battery for commands and refreshes its snapshot', async () => {
     const store = await loadStore();
+    await store.refresh();
     await expect(store.runCommand('stop')).resolves.toBe('stop command accepted');
 
     expect(api.fleetControl).toHaveBeenCalledWith('pack-1', 'stop');

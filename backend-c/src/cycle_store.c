@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <time.h>
 #include <unistd.h>
 
 static bool valid_battery_id(const char *id)
@@ -245,6 +246,84 @@ bool cycle_store_save(
 
 cleanup:
     if (file != NULL) fclose(file);
+    if (descriptor >= 0) close(descriptor);
+    free(serialized);
+    cJSON_Delete(document);
+    pthread_mutex_unlock(&store->lock);
+    return success;
+}
+
+bool cycle_store_append_reset_audit(
+    CycleStore *store,
+    const char *battery_id,
+    const char *actor,
+    const char *result,
+    uint64_t previous_cycles,
+    double previous_discharge_ah,
+    double rated_capacity_ah)
+{
+    char path[CYCLE_STORE_PATH_MAX + 32];
+    cJSON *document = NULL;
+    char *serialized = NULL;
+    int descriptor = -1;
+    bool success = false;
+    size_t length;
+    size_t written = 0U;
+
+    if (store == NULL || !store->initialized
+        || !valid_battery_id(battery_id)
+        || actor == NULL || actor[0] == '\\0'
+        || strlen(actor) > 128U
+        || result == NULL || result[0] == '\\0'
+        || strlen(result) > 32U
+        || !isfinite(previous_discharge_ah) || previous_discharge_ah < 0.0
+        || !isfinite(rated_capacity_ah) || rated_capacity_ah <= 0.0) {
+        return false;
+    }
+
+    for (const unsigned char *cursor = (const unsigned char *)actor;
+         *cursor != 0U; ++cursor) {
+        if (*cursor < 32U || *cursor == 127U) return false;
+    }
+
+    if (snprintf(path, sizeof(path), "%s/cycle-audit.jsonl", store->directory)
+        >= (int)sizeof(path)) {
+        return false;
+    }
+
+    pthread_mutex_lock(&store->lock);
+    document = cJSON_CreateObject();
+    if (document == NULL) goto cleanup;
+
+    cJSON_AddNumberToObject(document, "timestamp_unix", (double)time(NULL));
+    cJSON_AddStringToObject(document, "battery_id", battery_id);
+    cJSON_AddStringToObject(document, "actor", actor);
+    cJSON_AddStringToObject(document, "action", "cycle_count_reset");
+    cJSON_AddStringToObject(document, "result", result);
+    cJSON_AddNumberToObject(document, "previous_completed_cycles", (double)previous_cycles);
+    cJSON_AddNumberToObject(document, "previous_discharge_ah", previous_discharge_ah);
+    cJSON_AddNumberToObject(document, "rated_capacity_ah", rated_capacity_ah);
+
+    serialized = cJSON_PrintUnformatted(document);
+    if (serialized == NULL) goto cleanup;
+    length = strlen(serialized);
+
+    descriptor = open(path, O_WRONLY | O_CREAT | O_APPEND, 0600);
+    if (descriptor < 0) goto cleanup;
+
+    while (written < length + 1U) {
+        const char *source = written < length ? serialized + written : "\\n";
+        const size_t remaining = written < length ? length - written : 1U;
+        const ssize_t count = write(descriptor, source, remaining);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) goto cleanup;
+        written += (size_t)count;
+    }
+
+    if (fsync(descriptor) != 0) goto cleanup;
+    success = true;
+
+cleanup:
     if (descriptor >= 0) close(descriptor);
     free(serialized);
     cJSON_Delete(document);

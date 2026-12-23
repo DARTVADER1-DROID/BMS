@@ -6,6 +6,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <time.h>
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <string.h>
@@ -116,6 +117,7 @@ static void make_snapshot(BmsFleetEntry *entry, BmsFleetSnapshot *snapshot)
 
     pthread_mutex_lock(&entry->telemetry_lock);
     snapshot->cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
+    snapshot->last_seen_unix = entry->last_seen_unix;
     snapshot->rated_capacity_ah = entry->cycle_counter.rated_capacity_ah;
     snapshot->accumulated_discharge_ah = entry->cycle_counter.accumulated_discharge_ah;
     (void)cycle_counter_equivalent_full_cycles(
@@ -365,6 +367,7 @@ FleetResult fleet_update_telemetry(
             if (cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter)) {
                 entry->last_sequence = sequence;
                 entry->has_sequence = true;
+                entry->last_seen_unix = (int64_t)time(NULL);
                 pthread_mutex_lock(&entry->bms.lock);
                 entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
                 pthread_mutex_unlock(&entry->bms.lock);

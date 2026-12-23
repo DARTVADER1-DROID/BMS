@@ -446,6 +446,39 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         self.assertEqual(snapshot["accumulated_discharge_ah"], 0.0)
         self.assertEqual(snapshot["equivalent_full_cycles"], 0.0)
 
+        negative_registration = {
+            **registration,
+            "id": "efc-pack-02",
+            "name": "Negative polarity pack",
+            "device_token": "e" * 64,
+            "discharge_current_sign": -1,
+        }
+        status, _, _ = self.request(
+            "POST", "/api/fleet/batteries", negative_registration, dashboard
+        )
+        self.assertEqual(status, 201)
+        negative_headers = {"Authorization": f"Bearer {'e' * 64}"}
+        for sequence in (1, 2):
+            status, _, _ = self.request(
+                "POST",
+                "/api/fleet/batteries/efc-pack-02/telemetry",
+                {
+                    "voltage": 3.8,
+                    "current": -1.0,
+                    "temperature": 25.0,
+                    "sequence": sequence,
+                },
+                negative_headers,
+            )
+            self.assertEqual(status, 200)
+            time.sleep(0.05)
+
+        status, negative_snapshot, _ = self.request(
+            "GET", "/api/fleet/batteries/efc-pack-02", dashboard
+        )
+        self.assertEqual(status, 200)
+        self.assertGreater(negative_snapshot["accumulated_discharge_ah"], 0.0)
+
     def test_all_authenticated_read_routes_return_valid_json(self):
         for path in ("/state", "/state-hardware", "/hardware_connection", "/s_o_c", "/s_o_h", "/r_u_l"):
             with self.subTest(path=path):

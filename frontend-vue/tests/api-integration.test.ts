@@ -12,7 +12,11 @@ describe('API client integration contract', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('maps every read operation to the expected backend route', async () => {
-    const fetchMock = vi.fn().mockImplementation((url: string) => Promise.resolve(jsonResponse(url.endsWith('/csrf-token') ? { csrf_token: 'd'.repeat(64) } : {})));
+    const fetchMock = vi.fn().mockImplementation((url: string) =>
+      Promise.resolve(
+        jsonResponse(url.endsWith('/csrf-token') ? { csrf_token: 'd'.repeat(64) } : {}),
+      ),
+    );
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
 
     await client.health();

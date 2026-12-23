@@ -34,6 +34,7 @@ const battery = {
   last_seen_unix: 1760000000,
   cycle_count: 0,
   rated_capacity_ah: 10,
+  discharge_current_sign: 1,
   accumulated_discharge_ah: 0,
   equivalent_full_cycles: 0,
 };
@@ -52,6 +53,7 @@ const registration = {
   soc_voltage_max: 4.2,
   rated_useful_life: 1000,
   rated_capacity_ah: 10,
+  discharge_current_sign: 1,
   control_enabled: false,
 };
 

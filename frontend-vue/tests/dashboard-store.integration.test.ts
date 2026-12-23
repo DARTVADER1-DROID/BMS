@@ -1,21 +1,35 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
-  health: vi.fn(),
-  telemetry: vi.fn(),
-  state: vi.fn(),
-  hardware: vi.fn(),
-  soc: vi.fn(),
-  soh: vi.fn(),
-  rul: vi.fn(),
-  command: vi.fn(),
-  updateCycles: vi.fn(),
+  fleetGet: vi.fn(),
+}));
+const fleet = vi.hoisted(() => ({
+  state: { selectedId: 'pack-1' },
+  runControl: vi.fn(),
 }));
 
 vi.mock('../src/services/api/client', () => ({ api }));
+vi.mock('../src/features/fleet/fleet-store', () => ({
+  useFleetStore: () => fleet,
+}));
 
-const healthy = { message: 'ok', implementation: 'c', control_enabled: true };
-const sample = { voltage: 12.4, current: 2.1, temperature: 28, time: 1, hardware_connection: true };
+const snapshot = {
+  id: 'pack-1',
+  name: 'Pack One',
+  state: 'idle',
+  online: true,
+  safe: true,
+  control_enabled: true,
+  voltage: 12.4,
+  current: 2.1,
+  temperature: 28,
+  last_seen: 12,
+  cycle_count: 12,
+  soc: 75,
+  soh: 92,
+  rul: 180,
+  warning: '',
+};
 
 async function loadStore() {
   vi.resetModules();
@@ -23,17 +37,13 @@ async function loadStore() {
   return module.useDashboardStore();
 }
 
-describe('dashboard store integration', () => {
+describe('selected battery dashboard store', () => {
   beforeEach(() => {
-    api.health.mockResolvedValue(healthy);
-    api.telemetry.mockResolvedValue(sample);
-    api.state.mockResolvedValue({ state: 'idle', warning_messages: ['Low voltage'] });
-    api.hardware.mockResolvedValue({ hardware_connection: true });
-    api.soc.mockResolvedValue({ s_o_c: 75 });
-    api.soh.mockResolvedValue({ s_o_h: 92 });
-    api.rul.mockResolvedValue({ r_u_l: 180 });
-    api.command.mockResolvedValue({ message: 'command accepted' });
-    api.updateCycles.mockResolvedValue({ message: 'cycles updated' });
+    fleet.state.selectedId = 'pack-1';
+    fleet.runControl.mockReset();
+    fleet.runControl.mockResolvedValue(undefined);
+    api.fleetGet.mockReset();
+    api.fleetGet.mockResolvedValue(snapshot);
   });
 
   afterEach(() => {
@@ -41,110 +51,98 @@ describe('dashboard store integration', () => {
     vi.clearAllMocks();
   });
 
-  it('aggregates successful API responses into one dashboard snapshot', async () => {
+  it('loads a battery-scoped snapshot and derives dashboard metrics', async () => {
     const store = await loadStore();
-
     await store.refresh();
 
+    expect(api.fleetGet).toHaveBeenCalledWith('pack-1', expect.any(AbortSignal));
     expect(store.isLive.value).toBe(true);
-    expect(store.state.connected).toBe(true);
-    expect(store.state.hardwareConnected).toBe(true);
-    expect(store.state.controlEnabled).toBe(true);
-    expect(store.state.telemetry).toEqual(sample);
+    expect(store.state.batteryId).toBe('pack-1');
+    expect(store.state.telemetry?.voltage).toBe(12.4);
     expect(store.state.soc).toBe(75);
     expect(store.state.soh).toBe(92);
     expect(store.state.rul).toBe(180);
-    expect(store.state.warnings).toEqual(['Low voltage']);
+    expect(store.state.cycleCount).toBe(12);
     expect(store.state.voltageHistory).toEqual([12.4]);
-    expect(store.state.loading).toBe(false);
-    expect(store.state.lastUpdated).toBeInstanceOf(Date);
   });
 
-  it('keeps working fields when only one telemetry endpoint fails', async () => {
-    api.soc.mockRejectedValue(new Error('SOC endpoint unavailable'));
+  it('does not request global telemetry when no battery is selected', async () => {
+    fleet.state.selectedId = '';
     const store = await loadStore();
+    await store.refresh();
+
+    expect(api.fleetGet).not.toHaveBeenCalled();
+    expect(store.state.telemetry).toBeNull();
+    expect(store.state.batteryId).toBe('');
+  });
+
+  it('preserves the last known snapshot and marks it stale on API failure', async () => {
+    const store = await loadStore();
+    await store.refresh();
+    api.fleetGet.mockRejectedValueOnce(new Error('network unavailable'));
 
     await store.refresh();
 
-    expect(store.state.connected).toBe(true);
-    expect(store.state.telemetry).toEqual(sample);
-    expect(store.state.soc).toBeNull();
-    expect(store.state.soh).toBe(92);
-    expect(store.state.error).toBe('');
+    expect(store.state.telemetry?.voltage).toBe(12.4);
+    expect(store.state.stale).toBe(true);
+    expect(store.state.connected).toBe(false);
+    expect(store.state.error).toContain('network unavailable');
   });
 
-  it('reports an unreachable API when every endpoint fails', async () => {
-    for (const method of Object.values(api)) method.mockRejectedValue(new Error('offline'));
+  it('marks offline battery readings as stale', async () => {
+    api.fleetGet.mockResolvedValueOnce({ ...snapshot, online: false });
     const store = await loadStore();
-
     await store.refresh();
 
-    expect(store.isLive.value).toBe(false);
-    expect(store.state.error).toContain('API is unreachable');
-    expect(store.state.loading).toBe(false);
+    expect(store.state.stale).toBe(true);
+    expect(store.state.hardwareConnected).toBe(false);
+    expect(store.state.telemetry?.voltage).toBe(12.4);
   });
 
-  it('bounds telemetry history to the configured maximum', async () => {
+  it('ignores a response for a battery that is no longer selected', async () => {
+    let resolveSnapshot: ((value: typeof snapshot) => void) | undefined;
+    api.fleetGet.mockImplementationOnce(
+      () => new Promise((resolve) => { resolveSnapshot = resolve; }),
+    );
     const store = await loadStore();
+    const pending = store.refresh();
+    fleet.state.selectedId = 'pack-2';
+    resolveSnapshot?.(snapshot);
+    await pending;
 
+    expect(store.state.batteryId).toBe('');
+    expect(store.state.telemetry).toBeNull();
+  });
+
+  it('bounds telemetry history to 60 samples', async () => {
+    const store = await loadStore();
     for (let index = 0; index < 65; index += 1) {
-      api.telemetry.mockResolvedValueOnce({ ...sample, voltage: index });
+      api.fleetGet.mockResolvedValueOnce({ ...snapshot, voltage: index });
       await store.refresh();
     }
-
     expect(store.state.voltageHistory).toHaveLength(60);
     expect(store.state.voltageHistory[0]).toBe(5);
     expect(store.state.voltageHistory.at(-1)).toBe(64);
   });
 
-  it('prevents overlapping refresh calls', async () => {
-    let release: ((value: typeof healthy) => void) | undefined;
-    api.health.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        }),
-    );
-    const store = await loadStore();
-
-    const first = store.refresh();
-    await store.refresh();
-    expect(api.health).toHaveBeenCalledTimes(1);
-
-    release?.(healthy);
-    await first;
-  });
-
-  it('validates polling intervals and restarts an active poller', async () => {
+  it('uses a one-second polling interval and stops cleanly', async () => {
     vi.useFakeTimers();
     const store = await loadStore();
     store.startPolling();
-    store.setPollInterval(3000);
-    expect(store.state.pollInterval).toBe(5000);
-    store.setPollInterval(5000);
-    expect(store.state.pollInterval).toBe(5000);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(api.fleetGet).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(api.fleetGet).toHaveBeenCalledTimes(2);
     store.stopPolling();
-    const callsBefore = api.health.mock.calls.length;
-    await vi.advanceTimersByTimeAsync(6000);
-    expect(api.health.mock.calls.length).toBe(callsBefore);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(api.fleetGet).toHaveBeenCalledTimes(2);
   });
 
-  it('executes a control command then refreshes dashboard state', async () => {
+  it('targets the selected battery for commands and refreshes its snapshot', async () => {
     const store = await loadStore();
+    await expect(store.runCommand('stop')).resolves.toBe('stop command accepted');
 
-    await expect(store.runCommand('stop')).resolves.toBe('command accepted');
-
-    expect(api.command).toHaveBeenCalledWith('stop');
-    expect(api.health).toHaveBeenCalledTimes(1);
-    expect(store.state.telemetry).toEqual(sample);
-  });
-
-  it('updates cycle count then refreshes dashboard state', async () => {
-    const store = await loadStore();
-
-    await expect(store.updateCycleCount(42)).resolves.toBe('cycles updated');
-
-    expect(api.updateCycles).toHaveBeenCalledWith(42);
-    expect(api.health).toHaveBeenCalledTimes(1);
+    expect(fleet.runControl).toHaveBeenCalledWith('pack-1', 'stop');
+    expect(api.fleetGet).toHaveBeenCalledTimes(1);
   });
 });

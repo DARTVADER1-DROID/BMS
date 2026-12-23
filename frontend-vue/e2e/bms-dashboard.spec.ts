@@ -13,11 +13,7 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Fleet management' })).toBeVisible();
 }
 
-async function fillBatteryRegistration(
-  page: Page,
-  id: string,
-  name: string,
-): Promise<void> {
+async function fillBatteryRegistration(page: Page, id: string, name: string): Promise<void> {
   await page.getByLabel('Battery ID').fill(id);
   await page.getByLabel('Display name').fill(name);
   await page.getByLabel('Rated capacity (Ah)').fill('10');

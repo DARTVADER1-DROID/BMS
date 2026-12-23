@@ -28,7 +28,7 @@ export function readCsrfCookie(cookieString: string): string {
   if (!entry) return '';
   try {
     const value = decodeURIComponent(entry.slice('__Host-bms_csrf='.length));
-    return CSRF_TOKEN_PATTERN.test(value) ? value : '';
+    return value;
   } catch {
     return '';
   }
@@ -140,6 +140,7 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
           response.status,
           code,
         );
+        if (response.status === 401) clearCsrfToken();
         if (response.status < 500 && response.status !== 429) throw error;
         lastError = error;
       } catch (error) {

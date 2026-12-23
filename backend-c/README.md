@@ -57,6 +57,8 @@ Configure these required Render environment variables before starting the servic
 - `BMS_AUTH_PASSWORD`: the dashboard password (at least 12 characters). It is PBKDF2-HMAC-SHA256 hashed with 600,000 iterations and a fresh random salt at startup; the plaintext is read only from the server environment.
 - `BMS_SESSION_SECRET`: a persistent random secret of 32–64 characters. Generate one with `openssl rand -hex 32`. Keep it secret and stable; the backend combines it with a random process-start nonce to derive its active signing key.
 - `BMS_DEVICE_TOKEN`: a separate, required bearer token for device telemetry ingestion. An unset token now prevents `POST /update`.
+- `BMS_DATA_DIR`: directory for per-battery cycle state and the append-only cycle reset audit. Defaults to `./data`; production must point this to a durable mounted volume (for example, a Render persistent disk mount).
+- `BMS_ADMIN_USERNAME`: optional exact dashboard username authorized to reset cycle counters. If unset, cycle reset is denied for every account. This is an allowlist for the current single-account auth model, not a general multi-role system.
 
 For local development, the Vue frontend uses Vite's `/api/*` proxy, configured by `VITE_API_PROXY_TARGET`. For production deployments that call the backend directly, set `VITE_API_BASE_URL` to the backend origin and configure `BMS_CORS_ORIGIN` to the exact frontend origin. Credentialed CORS must never use a wildcard origin.
 

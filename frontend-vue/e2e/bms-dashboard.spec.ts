@@ -96,6 +96,15 @@ test('authenticates and renders live telemetry for the Fleet-selected battery', 
   await expect(page.getByText('3.700', { exact: true })).toBeVisible();
   await expect(page.getByText('0.100', { exact: true })).toBeVisible();
   await expect(page.getByText('25.00', { exact: true })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Fleet' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  const removal = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/e2e-single-pack') && response.request().method() === 'DELETE',
+  );
+  await page.getByRole('button', { name: 'Unregister' }).click();
+  expect((await removal).status()).toBe(200);
 });
 
 test('diagnostics and cycle views require the shared Fleet selection', async ({ page }) => {
@@ -164,6 +173,7 @@ test('registers and removes a fleet battery without persisting its one-time toke
   expect(token).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole('button', { name: "I've saved it" }).click();
   await expect(page.getByRole('button', { name: /E2E Test Pack/ })).toBeVisible();
+  await page.getByRole('button', { name: /E2E Test Pack/ }).click();
   await expect(page.getByRole('button', { name: 'Start charging' })).toBeDisabled();
   page.once('dialog', (dialog) => dialog.accept());
   const removal = page.waitForResponse(

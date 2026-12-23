@@ -18,7 +18,6 @@ enum MHD_Result auth_routes_handle(
 )
 {
     if (strcmp(url, "/csrf-token") == 0 && strcmp(method, MHD_HTTP_METHOD_GET) == 0) {
-        char csrf_token[65];
         cJSON *json;
         enum MHD_Result result;
 
@@ -46,10 +45,6 @@ enum MHD_Result auth_routes_handle(
 
         json = http_create_json_object();
         cJSON_AddStringToObject(json, "username", username);
-        if (auth_read_csrf_token(connection, csrf_token, sizeof(csrf_token))) {
-            cJSON_AddStringToObject(json, "csrf_token", csrf_token);
-            OPENSSL_cleanse(csrf_token, sizeof(csrf_token));
-        }
         OPENSSL_cleanse(username, sizeof(username));
         result = http_send_json_response(context, connection, 200, json);
         cJSON_Delete(json);

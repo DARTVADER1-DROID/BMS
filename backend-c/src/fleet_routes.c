@@ -85,6 +85,7 @@ static enum MHD_Result handle_register(
     const char *name = NULL;
     const char *token = NULL;
     BmsFleetConfig config;
+    double discharge_current_sign = 0.0;
 
     bool valid =
         json != NULL &&
@@ -101,7 +102,12 @@ static enum MHD_Result handle_register(
         get_number(json, "soc_voltage_max", &config.soc_voltage_max) &&
         get_number(json, "rated_useful_life", &config.rated_useful_life) &&
         get_number(json, "rated_capacity_ah", &config.rated_capacity_ah) &&
-        get_number(json, "discharge_current_sign", (double *)&config.discharge_current_sign);
+        get_number(json, "discharge_current_sign", &discharge_current_sign);
+
+    if (discharge_current_sign != 1.0 && discharge_current_sign != -1.0) {
+        valid = false;
+    }
+    config.discharge_current_sign = (int)discharge_current_sign;
 
     cJSON *control_enabled =
         json != NULL ? cJSON_GetObjectItemCaseSensitive(json, "control_enabled") : NULL;

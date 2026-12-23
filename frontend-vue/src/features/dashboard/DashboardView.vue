@@ -79,8 +79,7 @@ async function command(name: 'charge' | 'discharge' | 'stop'): Promise<void> {
   <template v-else>
     <p v-if="state.error" class="notice notice-error" role="alert">{{ state.error }}</p>
     <p v-if="state.stale" class="notice notice-warn" role="status">
-      OFFLINE / STALE — Showing the last known readings for this battery. Last snapshot retrieved by
-      this dashboard: {{ state.lastUpdated?.toLocaleTimeString() ?? 'unknown' }}. Hardware controls
+      OFFLINE / STALE — Showing the last known readings for this battery. Last telemetry received: {{ state.lastUpdated?.toLocaleTimeString() ?? 'unknown' }}. Hardware controls
       are disabled except an eligible stop command.
     </p>
     <p v-if="!state.controlEnabled" class="notice notice-warn">

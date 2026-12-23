@@ -458,7 +458,18 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, _, _ = self.request("GET", "/this-route-does-not-exist", headers=self.dashboard_headers())
         self.assertEqual(status, 404)
 
-        status, _, _ = self.request("PUT", "/data", headers=self.dashboard_headers())
+        status, body, _ = self.request("PUT", "/data", headers=self.dashboard_headers())
+        self.assertEqual(status, 403)
+        self.assertEqual(body.get("error"), "csrf_failed")
+
+        status, _, _ = self.request(
+            "PUT",
+            "/data",
+            headers={
+                **self.dashboard_headers(),
+                "X-CSRF-Token": self.csrf_token,
+            },
+        )
         self.assertEqual(status, 405)
 
 

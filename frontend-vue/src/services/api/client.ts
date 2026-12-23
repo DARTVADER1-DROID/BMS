@@ -174,7 +174,6 @@ export function createApiClient(baseUrl: string, fetchImplementation: typeof fet
     const method = (options.method || 'GET').toUpperCase();
     const headers = new Headers(options.headers);
     const isLogin = path === '/auth/login';
-    const isLogout = path === '/auth/logout';
     const isMutation = !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
     if (options.body && !headers.has('Content-Type')) {

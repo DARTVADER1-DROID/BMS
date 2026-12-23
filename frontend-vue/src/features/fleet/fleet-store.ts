@@ -40,6 +40,7 @@ function friendlyError(error: unknown): string {
     safety_interlock: 'The backend safety interlock rejected this operation.',
     control_not_commissioned: 'Controls have not been commissioned for this battery.',
     bms_operation_rejected: 'The BMS rejected this operation.',
+    cycle_state_persistence_failed: 'The backend could not persist cycle-count state. Check its durable data directory.',
   };
   return messages[error.message] || error.message;
 }
@@ -86,9 +87,15 @@ async function refresh(force = false): Promise<void> {
             battery.temperature,
             battery.last_seen,
             battery.cycle_count,
+            battery.rated_capacity_ah,
+            battery.accumulated_discharge_ah,
+            battery.equivalent_full_cycles,
           ].every(Number.isFinite) ||
           battery.last_seen < 0 ||
-          battery.cycle_count < 0
+          battery.cycle_count < 0 ||
+          battery.rated_capacity_ah <= 0 ||
+          battery.accumulated_discharge_ah < 0 ||
+          battery.equivalent_full_cycles < 0
         ) {
           throw new Error('The backend returned malformed battery data.');
         }

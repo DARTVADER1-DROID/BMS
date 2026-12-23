@@ -1,6 +1,6 @@
 # BMS Fleet API (C backend)
 
-The fleet registry is in-memory and has a compile-time capacity of 32 batteries by default (BMS_FLEET_CAPACITY). It is separate from legacy single-battery routes, which remain available. Registrations are cleared on process restart; provision and persist the registry externally before production use.
+The fleet registry is in-memory and has a compile-time capacity of 32 batteries by default (BMS_FLEET_CAPACITY). Registrations are cleared on process restart; provision and persist the registry externally before production use. Per-battery cycle state is persisted as atomic JSON files under BMS_DATA_DIR (default ./data). Configure BMS_DATA_DIR to a durable mounted directory in production. The registered rated_capacity_ah is required for EFC calculations and cannot be silently changed when restoring an existing cycle record.
 
 All fleet management and dashboard routes require the existing authenticated dashboard session. Mutating dashboard operations require the existing CSRF token. Device telemetry is authenticated independently with that battery's bearer token.
 
@@ -15,7 +15,7 @@ POST /api/fleet/batteries (dashboard session + X-CSRF-Token). JSON body:
       "current_min": -5.0, "current_max": 5.0,
       "temperature_min": 0.0, "temperature_max": 60.0,
       "soc_voltage_min": 2.5, "soc_voltage_max": 4.2,
-      "rated_useful_life": 1000, "control_enabled": false
+      "rated_useful_life": 1000, "rated_capacity_ah": 10.0,\n      "control_enabled": false
     }
 
 Generate each device token from a cryptographically secure random source, keep it secret, and provision it only to the matching device. The server stores a SHA-256 digest and compares it in constant time. Control is disabled unless explicitly commissioned for that battery.

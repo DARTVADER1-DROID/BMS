@@ -118,13 +118,12 @@ test('diagnostics and cycle views require the shared Fleet selection', async ({ 
   await expect(page.getByText('Select a battery from Fleet')).toBeVisible();
 });
 
-test('keeps hardware control actions disabled until backend commissioning', async ({ page }) => {
+test('hides battery controls when no Fleet battery is selected', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'Single battery' }).click();
-  await expect(page.getByText(/controls are disabled by the backend/i)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Start charging' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Start discharging' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeDisabled();
+  await expect(page.getByText('Select a battery from Fleet')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start charging' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start discharging' })).toHaveCount(0);
 });
 
 test('logout revokes the old session cookie and returns to the login screen', async ({

@@ -58,6 +58,7 @@ jobs:
             tests/dashboard-store.integration.test.ts \
             tests/fleet-types.test.ts \
             vite.config.ts
+          git diff -- server.mjs server.node-test.mjs src/services/api/client.ts tests/api-integration.test.ts
 
       - name: Type-check
         run: npm run typecheck

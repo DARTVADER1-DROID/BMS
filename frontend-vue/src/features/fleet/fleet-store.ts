@@ -95,7 +95,7 @@ async function refresh(force = false): Promise<void> {
         ids.add(battery.id);
       }
       state.batteries = response.batteries;
-      if (!ids.has(state.selectedId)) state.selectedId = response.batteries[0]?.id ?? '';
+      if (!ids.has(state.selectedId)) state.selectedId = '';
       state.error = '';
       state.lastUpdated = new Date();
     } catch (error) {
@@ -143,10 +143,7 @@ function stopPolling(): void {
   inFlight = null;
   state.loading = false;
   state.refreshing = false;
-  state.batteries = [];
-  state.selectedId = '';
-  state.lastUpdated = null;
-  state.error = '';
+  // Keep the selected battery and last fleet snapshot across route changes.
 }
 
 function selectBattery(id: string): void {
@@ -166,7 +163,6 @@ async function registerBattery(input: FleetRegistration): Promise<void> {
   try {
     await api.fleetRegister(input);
     await refresh(true);
-    state.selectedId = input.id;
   } catch (error) {
     if (error instanceof ApiError) throw new ApiError(friendlyError(error), error.status);
     throw error;

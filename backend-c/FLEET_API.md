@@ -26,12 +26,13 @@ POST /api/fleet/batteries/{id}/telemetry with Authorization: Bearer <device-toke
 
     {"voltage":3.72,"current":0.4,"temperature":28.5,"sequence":1}
 
-The sequence must be a strictly increasing non-negative integer for that device (JSON-safe integer range). It prevents duplicate/out-of-order payload replay. The server stamps receipt time using its monotonic clock; device clocks are not trusted. Invalid/out-of-range sensor updates are rejected by the BMS validation path.
+The sequence must be a strictly increasing non-negative integer for that device (JSON-safe integer range). It prevents duplicate/out-of-order payload replay. The server stamps receipt time using its monotonic clock; device clocks are not trusted. Positive current is treated as discharge current. EFC uses trapezoidal Ah integration and ignores intervals longer than 7 seconds; invalid or unsafe samples pause accumulation. Cycle state is atomically persisted per battery under BMS_DATA_DIR.
 
 ## Read and control
 
 - GET /api/fleet/batteries — list all registered batteries.
-- GET /api/fleet/batteries/{id} — one battery snapshot.
+- GET /api/fleet/batteries/{id} — one battery snapshot, including rated capacity, accumulated discharge Ah and EFC.
+- POST /api/fleet/batteries/{id}/cycles/reset — reset EFC state; requires CSRF and a session username matching BMS_ADMIN_USERNAME. Writes requested/completed audit records to cycle-audit.jsonl.
 - POST /api/fleet/batteries/{id}/charge — start charging.
 - POST /api/fleet/batteries/{id}/discharge — start discharging.
 - POST /api/fleet/batteries/{id}/stop — stop (idempotent).

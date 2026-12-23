@@ -34,7 +34,7 @@ The build explicitly installs development dependencies because TypeScript/Vue ty
 
 **Fix and current token lifecycle:**
 - Authenticated `GET /csrf-token` returns the CSRF token only when both the signed session and matching session-bound CSRF cookie are valid. The dashboard proxy exposes this as `GET /api/csrf-token`.
-- Login returns the initial token; application session restoration obtains it from the dedicated endpoint when it is not already present in the current tab's session storage.
+- Login returns the initial token; application session restoration fetches the dedicated endpoint on every startup and refreshes the current tab's sessionStorage value.
 - The frontend stores the 64-character hexadecimal token in `sessionStorage`, attaches it to every state-changing request, and clears it on logout or an unauthorized session response.
 - The C backend derives the CSRF token from the signed session cookie using a keyed HMAC. A CSRF cookie from another session is rejected, even if its matching header is supplied.
 - On an explicit `403 csrf_failed`, the central API client performs one shared refresh and retries each original mutation once. Token endpoint transient failures use bounded exponential backoff.

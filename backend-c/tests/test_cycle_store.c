@@ -26,10 +26,10 @@ int main(void)
     assert(cycle_store_init(&store, directory));
     assert(cycle_counter_init(&original, 10.0, 3U, 2.5));
     original.rejected_samples = 7U;
-    assert(cycle_store_save(&store, "pack-1", &original));
+    assert(cycle_store_save(&store, "pack-1", &original, 1));
 
     assert(cycle_counter_init(&restored, 1.0, 0U, 0.0));
-    assert(cycle_store_load(&store, "pack-1", &restored));
+    assert(cycle_store_load(&store, "pack-1", &restored, 1));
     assert(restored.rated_capacity_ah == 10.0);
     assert(restored.completed_cycles == 3U);
     assert(fabs(restored.accumulated_discharge_ah - 2.5) < 1e-9);
@@ -38,7 +38,8 @@ int main(void)
     assert(cycle_counter_equivalent_full_cycles(&restored, &efc));
     assert(fabs(efc - 3.25) < 1e-9);
 
-    assert(cycle_store_load(&store, "missing-pack", &restored));
+    assert(!cycle_store_load(&store, "pack-1", &restored, -1));
+    assert(cycle_store_load(&store, "missing-pack", &restored, 1));
     assert(!cycle_store_save(&store, "../outside", &restored));
     assert(cycle_store_append_reset_audit(
         &store, "pack-1", "test-admin", "completed", 3U, 2.5, 10.0));

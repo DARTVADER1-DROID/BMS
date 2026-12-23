@@ -188,6 +188,29 @@ async function removeSelected(): Promise<void> {
     actionError.value = error instanceof Error ? error.message : 'Unable to remove battery.';
   }
 }
+function selectBattery(id: string): void {
+  if (id === state.selectedId) return;
+  const next = state.batteries.find((battery) => battery.id === id);
+  if (!next) return;
+  const current = selected.value;
+  if (
+    current &&
+    !window.confirm(
+      'Switch the active battery from ' +
+        current.name +
+        ' (' +
+        current.id +
+        ') to ' +
+        next.name +
+        ' (' +
+        next.id +
+        ')?',
+    )
+  ) {
+    return;
+  }
+  fleet.selectBattery(id);
+}
 async function sendControl(action: 'charge' | 'discharge' | 'stop'): Promise<void> {
   if (!selected.value) return;
   if (
@@ -395,7 +418,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         :class="{ 'fleet-device-active': state.selectedId === battery.id }"
         type="button"
         :aria-pressed="state.selectedId === battery.id"
-        @click="fleet.selectBattery(battery.id)"
+        @click="selectBattery(battery.id)"
       >
         <span class="fleet-device-main"
           ><strong>{{ battery.name }}</strong

@@ -74,6 +74,7 @@ describe('API client integration contract', () => {
     const client = createApiClient('/api', fetchMock as unknown as typeof fetch);
 
     await client.fleetList();
+    await client.fleetGet('rack-a.1');
     await client.fleetRegister({
       id: 'rack-a.1',
       name: 'Rack A Pack 1',
@@ -90,6 +91,7 @@ describe('API client integration contract', () => {
       rated_capacity_ah: 10,
       control_enabled: false,
     });
+    await client.fleetResetCycles('rack-a.1');
     await client.fleetControl('rack-a.1', 'charge');
     await client.fleetControl('rack-a.1', 'discharge');
     await client.fleetControl('rack-a.1', 'stop');
@@ -97,16 +99,18 @@ describe('API client integration contract', () => {
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/api/fleet/batteries',
+      '/api/fleet/batteries/rack-a.1',
       '/api/fleet/batteries',
+      '/api/fleet/batteries/rack-a.1/cycles/reset',
       '/api/fleet/batteries/rack-a.1/charge',
       '/api/fleet/batteries/rack-a.1/discharge',
       '/api/fleet/batteries/rack-a.1/stop',
       '/api/fleet/batteries/rack-a.1',
     ]);
-    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('POST');
     expect((fetchMock.mock.calls[2][1] as RequestInit).method).toBe('POST');
-    expect((fetchMock.mock.calls[5][1] as RequestInit).method).toBe('DELETE');
-    for (const [, options] of fetchMock.mock.calls.slice(1)) {
+    expect((fetchMock.mock.calls[3][1] as RequestInit).method).toBe('POST');
+    expect((fetchMock.mock.calls[7][1] as RequestInit).method).toBe('DELETE');
+    for (const [, options] of fetchMock.mock.calls.slice(2)) {
       expect(new Headers((options as RequestInit).headers).get('X-CSRF-Token')).toBe('fleet-csrf');
     }
   });

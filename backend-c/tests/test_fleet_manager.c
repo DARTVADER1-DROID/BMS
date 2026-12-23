@@ -1,6 +1,7 @@
 #include "fleet_manager.h"
 
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 
 static const char *DEVICE_TOKEN = "0123456789abcdef0123456789abcdef";
@@ -50,6 +51,14 @@ int main(void)
     assert(snapshots[0].rated_capacity_ah == 10.0);
     assert(snapshots[0].accumulated_discharge_ah > 0.0);
     assert(snapshots[0].equivalent_full_cycles > 0.0);
+    const double persisted_efc = snapshots[0].equivalent_full_cycles;
+
+    fleet_destroy(&fleet);
+    assert(fleet_init(&fleet) == FLEET_OK);
+    assert(fleet_register(&fleet, "pack-1", "Pack One", DEVICE_TOKEN, &config) == FLEET_OK);
+    assert(fleet_snapshot(&fleet, "pack-1", &snapshots[0]) == FLEET_OK);
+    assert(fabs(snapshots[0].equivalent_full_cycles - persisted_efc) < 1e-9);
+
     assert(fleet_reset_cycles(&fleet, "pack-1", "test-admin") == FLEET_OK);
     assert(fleet_snapshot(&fleet, "pack-1", &snapshots[0]) == FLEET_OK);
     assert(snapshots[0].cycle_count == 0);

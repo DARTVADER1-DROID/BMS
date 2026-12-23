@@ -354,22 +354,27 @@ FleetResult fleet_update_telemetry(
             BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
         result = FLEET_ERR_INVALID;
     } else {
+        const CycleCounter previous_counter = entry->cycle_counter;
         const bool sample_safe = bms_is_safe(&entry->bms);
         CycleCounterResult counter_result = cycle_counter_add_sample(
             &entry->cycle_counter, current, received_at, sample_safe,
             BMS_CYCLE_MAX_SAMPLE_GAP_SECONDS);
-        entry->last_sequence = sequence;
-        entry->has_sequence = true;
         if (counter_result == CYCLE_COUNTER_OK
             || counter_result == CYCLE_COUNTER_TIME_GAP
             || counter_result == CYCLE_COUNTER_INVALID_SAMPLE) {
-            pthread_mutex_lock(&entry->bms.lock);
-            entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
-            pthread_mutex_unlock(&entry->bms.lock);
-            result = cycle_store_save(
-                &fleet->cycle_store, id, &entry->cycle_counter)
-                ? FLEET_OK : FLEET_ERR_STORAGE;
+            if (cycle_store_save(&fleet->cycle_store, id, &entry->cycle_counter)) {
+                entry->last_sequence = sequence;
+                entry->has_sequence = true;
+                pthread_mutex_lock(&entry->bms.lock);
+                entry->bms.cycle_count = (int64_t)entry->cycle_counter.completed_cycles;
+                pthread_mutex_unlock(&entry->bms.lock);
+                result = FLEET_OK;
+            } else {
+                entry->cycle_counter = previous_counter;
+                result = FLEET_ERR_STORAGE;
+            }
         } else {
+            entry->cycle_counter = previous_counter;
             result = FLEET_ERR_INVALID;
         }
     }

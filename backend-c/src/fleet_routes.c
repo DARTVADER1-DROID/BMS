@@ -7,6 +7,7 @@
 #include <cjson/cJSON.h>
 #include <math.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 static enum MHD_Result send_error(
@@ -313,6 +314,28 @@ enum MHD_Result fleet_routes_handle(
     if (strcmp(action, "telemetry") == 0 &&
         strcmp(method, MHD_HTTP_METHOD_POST) == 0) {
         return handle_telemetry(context, connection, id, body);
+    }
+
+    if (strcmp(action, "cycles/reset") == 0) {
+        char username[129];
+        const char *admin_username = getenv("BMS_ADMIN_USERNAME");
+
+        if (strcmp(method, MHD_HTTP_METHOD_POST) != 0) {
+            return send_error(context, connection, 405, "method_not_allowed");
+        }
+        if (admin_username == NULL || admin_username[0] == '\\0'
+            || !auth_read_session(connection, username, sizeof(username))
+            || strcmp(username, admin_username) != 0) {
+            return send_error(context, connection, 403, "admin_required");
+        }
+
+        FleetResult result = fleet_reset_cycles(context->fleet, id, username);
+        if (result == FLEET_OK) {
+            return send_error(context, connection, 200, "cycle_count_reset");
+        }
+        unsigned int status = result == FLEET_ERR_NOT_FOUND ? 404
+            : result == FLEET_ERR_STORAGE ? 500 : 400;
+        return send_error(context, connection, status, fleet_result_name(result));
     }
 
     if (strcmp(action, "charge") == 0 ||

@@ -105,7 +105,9 @@ function proxyRequest(request, response, requestUrl, apiOrigin, proxySecret) {
     request.resume();
     return;
   }
-  if (!['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(request.method || 'GET')) {
+  if (
+    !['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(request.method || 'GET')
+  ) {
     sendText(response, 405, 'Method not allowed.');
     request.resume();
     return;

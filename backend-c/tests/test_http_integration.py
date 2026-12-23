@@ -402,6 +402,12 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(status, 201)
 
+        status, registered, _ = self.request(
+            "GET", "/api/fleet/batteries", dashboard
+        )
+        self.assertEqual(status, 200, registered)
+        self.assertEqual(registered["count"], 1)
+
         device_headers = {"Authorization": f"Bearer {device_token}"}
         for sequence in (1, 2):
             status, _, _ = self.request(
@@ -423,7 +429,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
             "/api/fleet/batteries/efc-pack-01",
             dashboard,
         )
-        self.assertEqual(status, 200)
+        self.assertEqual(status, 200, snapshot)
         self.assertEqual(snapshot["rated_capacity_ah"], 10.0)
         self.assertGreater(snapshot["accumulated_discharge_ah"], 0.0)
         self.assertGreater(snapshot["equivalent_full_cycles"], 0.0)

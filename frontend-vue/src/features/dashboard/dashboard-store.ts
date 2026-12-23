@@ -186,8 +186,7 @@ function setPollInterval(milliseconds: number): void {
 async function runCommand(command: 'charge' | 'discharge' | 'stop'): Promise<string> {
   const batteryId = fleet.state.selectedId;
   if (!batteryId) throw new Error('Select a battery in Fleet before issuing a command.');
-  const battery = fleet.state.batteries.find((item) => item.id === batteryId);
-  if (!battery) throw new Error('The selected battery is no longer registered.');
+  if (state.batteryId !== batteryId) throw new Error('Wait for the selected battery snapshot to load.');
   if (!state.controlEnabled) throw new Error('Controls are not commissioned for this battery.');
   if (command !== 'stop' && (!state.connected || state.stale || !state.hardwareConnected || !state.safe || state.batteryState !== 'idle')) {
     throw new Error('Charge and discharge require a fresh, online, safe battery in the idle state.');

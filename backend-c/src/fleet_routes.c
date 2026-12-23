@@ -63,6 +63,7 @@ static void add_snapshot(cJSON *json, const BmsFleetSnapshot *snapshot)
     cJSON_AddNumberToObject(json, "last_seen_unix", (double)snapshot->last_seen_unix);
     cJSON_AddNumberToObject(json, "cycle_count", (double)snapshot->cycle_count);
     cJSON_AddNumberToObject(json, "rated_capacity_ah", snapshot->rated_capacity_ah);
+    cJSON_AddNumberToObject(json, "discharge_current_sign", (double)snapshot->discharge_current_sign);
     cJSON_AddNumberToObject(json, "accumulated_discharge_ah", snapshot->accumulated_discharge_ah);
     cJSON_AddNumberToObject(json, "equivalent_full_cycles", snapshot->equivalent_full_cycles);
     if (isfinite(snapshot->soc)) cJSON_AddNumberToObject(json, "soc", snapshot->soc);
@@ -99,7 +100,8 @@ static enum MHD_Result handle_register(
         get_number(json, "soc_voltage_min", &config.soc_voltage_min) &&
         get_number(json, "soc_voltage_max", &config.soc_voltage_max) &&
         get_number(json, "rated_useful_life", &config.rated_useful_life) &&
-        get_number(json, "rated_capacity_ah", &config.rated_capacity_ah);
+        get_number(json, "rated_capacity_ah", &config.rated_capacity_ah) &&
+        get_number(json, "discharge_current_sign", (double *)&config.discharge_current_sign);
 
     cJSON *control_enabled =
         json != NULL ? cJSON_GetObjectItemCaseSensitive(json, "control_enabled") : NULL;

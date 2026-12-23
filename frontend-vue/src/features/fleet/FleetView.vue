@@ -529,7 +529,9 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         </div>
         <div>
           <dt>Discharge polarity</dt>
-          <dd>{{ selected.discharge_current_sign === 1 ? 'Positive current' : 'Negative current' }}</dd>
+          <dd>
+            {{ selected.discharge_current_sign === 1 ? 'Positive current' : 'Negative current' }}
+          </dd>
         </div>
         <div>
           <dt>Remote control</dt>

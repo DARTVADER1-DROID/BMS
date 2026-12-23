@@ -27,5 +27,14 @@ bool cycle_store_save(
     const char *battery_id,
     const CycleCounter *counter
 );
+bool cycle_store_append_reset_audit(
+    CycleStore *store,
+    const char *battery_id,
+    const char *actor,
+    const char *result,
+    uint64_t previous_cycles,
+    double previous_discharge_ah,
+    double rated_capacity_ah
+);
 
 #endif

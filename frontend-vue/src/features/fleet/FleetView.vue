@@ -510,7 +510,7 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
           ><strong>{{ metric(selected.equivalent_full_cycles, 3) }}</strong>
         </div>
         <div>
-          <span>Discharged capacity</span
+          <span>Partial discharged Ah</span
           ><strong>{{ metric(selected.accumulated_discharge_ah, 4) }} <small>Ah</small></strong>
         </div>
       </div>
@@ -522,6 +522,14 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
         <div>
           <dt>Hardware heartbeat</dt>
           <dd>{{ selected.online ? 'Currently online' : 'No active heartbeat' }}</dd>
+        </div>
+        <div>
+          <dt>Rated capacity</dt>
+          <dd>{{ metric(selected.rated_capacity_ah, 3) }} Ah</dd>
+        </div>
+        <div>
+          <dt>Discharge polarity</dt>
+          <dd>{{ selected.discharge_current_sign === 1 ? 'Positive current' : 'Negative current' }}</dd>
         </div>
         <div>
           <dt>Remote control</dt>

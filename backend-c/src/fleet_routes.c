@@ -234,7 +234,8 @@ enum MHD_Result fleet_routes_handle(
         strcmp(method, MHD_HTTP_METHOD_PUT) == 0 ||
         strcmp(method, MHD_HTTP_METHOD_PATCH) == 0 ||
         strcmp(method, MHD_HTTP_METHOD_DELETE) == 0;
-    bool device_telemetry = strcmp(method, MHD_HTTP_METHOD_POST) == 0\n        && strstr(url, "/telemetry") != NULL;
+    bool device_telemetry = strcmp(method, MHD_HTTP_METHOD_POST) == 0
+        && strstr(url, "/telemetry") != NULL;
     if (state_changing && !device_telemetry && !auth_validate_csrf(connection)) {
         return send_error(context, connection, 403, "csrf_failed");
     }

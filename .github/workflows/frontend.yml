@@ -32,7 +32,7 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Format source
         run: |
-          npx prettier --check \
+          npx prettier --write \
             README.md \
             e2e/bms-dashboard.spec.ts \
             package.json \

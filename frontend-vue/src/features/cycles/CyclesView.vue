@@ -96,7 +96,7 @@ async function resetCycles(): Promise<void> {
         tone="green"
       />
       <MetricCard
-        label="Discharged capacity"
+        label="Partial discharged Ah"
         :value="metric(state.accumulatedDischargeAh, 4)"
         unit="Ah"
         tone="amber"
@@ -145,7 +145,7 @@ async function resetCycles(): Promise<void> {
         <p class="eyebrow">CALCULATION</p>
         <h2>How EFC is measured</h2>
         <p class="muted">
-          The backend integrates valid positive discharge-current samples over elapsed time.
+          The backend applies the registered sensor polarity, then integrates valid discharge-current samples over elapsed time.
           Charging current is excluded. Each rated-capacity Ah of accumulated discharge advances the
           completed cycle count by one.
         </p>

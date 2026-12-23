@@ -13,6 +13,17 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Fleet management' })).toBeVisible();
 }
 
+async function fillBatteryRegistration(
+  page: Page,
+  id: string,
+  name: string,
+): Promise<void> {
+  await page.getByLabel('Battery ID').fill(id);
+  await page.getByLabel('Display name').fill(name);
+  await page.getByLabel('Rated capacity (Ah)').fill('10');
+  await page.getByLabel('Discharge current polarity').selectOption('1');
+}
+
 test.beforeEach(async ({ request }) => {
   const response = await request.post('/api/update', {
     headers: { Authorization: `Bearer ${deviceToken}` },
@@ -55,34 +66,47 @@ test('restores the authenticated session after reload and in a second tab', asyn
   }
 });
 
-test('authenticates and renders live telemetry from the C backend', async ({ page }) => {
+test('authenticates and renders live telemetry for the Fleet-selected battery', async ({
+  page,
+  request,
+}) => {
   await signIn(page);
+  await page.getByRole('button', { name: /Register first battery/ }).click();
+  await fillBatteryRegistration(page, 'e2e-single-pack', 'E2E Telemetry Pack');
+  const registration = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/fleet/batteries') && response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Register battery', exact: true }).click();
+  expect((await registration).status()).toBe(201);
+  const token = await page.locator('.token-reveal code').textContent();
+  expect(token).toMatch(/^[a-f0-9]{64}$/);
+  await page.getByRole('button', { name: "I've saved it" }).click();
+  await page.getByRole('button', { name: /E2E Telemetry Pack/ }).click();
+
+  const telemetry = await request.post('/api/fleet/batteries/e2e-single-pack/telemetry', {
+    headers: { Authorization: 'Bearer ' + token },
+    data: { voltage: 3.7, current: 0.1, temperature: 25, sequence: 1 },
+  });
+  expect(telemetry.status()).toBe(200);
+
   await page.getByRole('link', { name: 'Single battery' }).click();
   await expect(page.getByText('API online')).toBeVisible();
-  await expect(page.getByText('Hardware linked')).toBeVisible();
+  await expect(page.getByText('Battery online')).toBeVisible();
   await expect(page.getByText('3.700', { exact: true })).toBeVisible();
   await expect(page.getByText('0.100', { exact: true })).toBeVisible();
   await expect(page.getByText('25.00', { exact: true })).toBeVisible();
 });
 
-test('navigates between dashboard modules without losing the session', async ({ page }) => {
+test('diagnostics and cycle views require the shared Fleet selection', async ({ page }) => {
   await signIn(page);
   await page.getByRole('link', { name: 'Diagnostics' }).click();
   await expect(page.getByRole('heading', { name: 'Diagnostics' })).toBeVisible();
-  await expect(page.getByText('Backend', { exact: true })).toBeVisible();
+  await expect(page.getByText('Select a battery from Fleet')).toBeVisible();
 
   await page.getByRole('link', { name: 'Cycle counter' }).click();
-  await expect(page.getByRole('heading', { name: 'Cycle counter' })).toBeVisible();
-  await page.getByLabel('New cycle count').fill('123');
-  const cycleResponsePromise = page.waitForResponse((response) =>
-    response.url().includes('/api/cycles?count=123'),
-  );
-  await page.getByRole('button', { name: 'Update cycle count' }).click();
-  const cycleResponse = await cycleResponsePromise;
-  const cycleResponseBody = await cycleResponse.text();
-  expect(cycleResponse.status(), cycleResponseBody).toBe(200);
-  await expect(page.locator('.form-success')).toContainText('Cycle count updated successfully');
-  await expect(page.locator('.cycle-number')).toHaveText('123');
+  await expect(page.getByRole('heading', { name: 'Equivalent full cycles' })).toBeVisible();
+  await expect(page.getByText('Select a battery from Fleet')).toBeVisible();
 });
 
 test('keeps hardware control actions disabled until backend commissioning', async ({ page }) => {
@@ -122,8 +146,7 @@ test('registers and removes a fleet battery without persisting its one-time toke
   await signIn(page);
   await expect(page.getByText('Your fleet is empty')).toBeVisible();
   await page.getByRole('button', { name: /Register first battery/ }).click();
-  await page.getByLabel('Battery ID').fill('e2e-pack-01');
-  await page.getByLabel('Display name').fill('E2E Test Pack');
+  await fillBatteryRegistration(page, 'e2e-pack-01', 'E2E Test Pack');
   const registration = page.waitForResponse(
     (response) =>
       response.url().includes('/api/fleet/batteries') && response.request().method() === 'POST',
@@ -195,8 +218,7 @@ test('sends commissioned controls and authenticated telemetry to the selected ba
     .getByRole('button', { name: /Register battery/ })
     .first()
     .click();
-  await page.getByLabel('Battery ID').fill(batteryId);
-  await page.getByLabel('Display name').fill('Control Test Pack');
+  await fillBatteryRegistration(page, batteryId, 'Control Test Pack');
   await page.locator('.commission-check input').check();
   page.once('dialog', (dialog) => dialog.accept());
   const registration = page.waitForResponse(
@@ -208,6 +230,8 @@ test('sends commissioned controls and authenticated telemetry to the selected ba
   const token = await page.locator('.token-reveal code').textContent();
   expect(token).toMatch(/^[a-f0-9]{64}$/);
   await page.getByRole('button', { name: "I've saved it" }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: /Control Test Pack/ }).click();
 
   const telemetry = await request.post('/api/fleet/batteries/' + batteryId + '/telemetry', {
     headers: { Authorization: 'Bearer ' + token },

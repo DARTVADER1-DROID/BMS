@@ -6,6 +6,7 @@
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <string.h>
+#include <stdio.h>
 
 static bool text_valid(const char *value, size_t max_length, bool allow_spaces)
 {
@@ -105,9 +106,13 @@ static void make_snapshot(BmsFleetEntry *entry, BmsFleetSnapshot *snapshot)
     snapshot->temperature = entry->bms.temperature;
     snapshot->last_seen = entry->bms.last_seen;
     snapshot->cycle_count = entry->bms.cycle_count;
+    (void)snprintf(snapshot->warning, sizeof(snapshot->warning), "%s", entry->bms.warning);
     pthread_mutex_unlock(&entry->bms.lock);
 
     snapshot->safe = bms_is_safe(&entry->bms);
+    snapshot->soc = bms_soc(&entry->bms);
+    snapshot->soh = bms_soh(&entry->bms);
+    snapshot->rul = bms_rul(&entry->bms);
 }
 
 FleetResult fleet_init(BmsFleetManager *fleet)

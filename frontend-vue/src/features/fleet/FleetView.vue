@@ -494,7 +494,10 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
           >
         </div>
         <div>
-          <span>Cycle count</span><strong>{{ selected.cycle_count.toLocaleString() }}</strong>
+          <span>Equivalent full cycles</span><strong>{{ metric(selected.equivalent_full_cycles, 3) }}</strong>
+        </div>
+        <div>
+          <span>Discharged capacity</span><strong>{{ metric(selected.accumulated_discharge_ah, 4) }} <small>Ah</small></strong>
         </div>
       </div>
       <dl class="details-list fleet-meta">

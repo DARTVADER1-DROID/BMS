@@ -445,7 +445,7 @@ class BmsHttpIntegrationTests(unittest.TestCase):
         status, snapshot, _ = self.request(
             "GET",
             "/api/fleet/batteries/efc-pack-01",
-            dashboard,
+            headers=dashboard,
         )
         self.assertEqual(status, 200)
         self.assertEqual(snapshot["cycle_count"], 0)

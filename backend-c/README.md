@@ -22,7 +22,7 @@ Swagger UI supports **Try it out** for the implemented routes:
 - Control endpoints: charge, discharge, stop and cycle-count update.
 - Device endpoint: submit voltage, current and temperature using a JSON request body.
 
-Human dashboard access uses `POST /auth/login`. The browser receives an HttpOnly, Secure, host-only session cookie and a separate CSRF cookie. `GET /auth/me` reports the signed-in account and `POST /auth/logout` clears the browser session. All dashboard data and control endpoints require a valid session; state-changing browser requests must include the CSRF token.
+Human dashboard access uses `POST /auth/login`. The browser receives an HttpOnly, Secure, host-only session cookie and a session-bound CSRF cookie. `GET /auth/me` reports the signed-in account, `GET /csrf-token` returns the CSRF token for that authenticated session, and `POST /auth/logout` clears the browser session. The CSRF token is derived from the signed session using a keyed HMAC; a token from another session is rejected. All dashboard data and control endpoints require a valid session; state-changing browser requests must include the matching `X-CSRF-Token` header.
 
 Swagger UI assets are loaded from jsDelivr, so the browser needs internet access to render the interactive interface. The OpenAPI document itself is served by the BMS backend.
 

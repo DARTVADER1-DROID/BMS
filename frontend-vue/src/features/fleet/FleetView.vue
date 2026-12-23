@@ -37,6 +37,7 @@ const socVoltageMin = ref('2.5');
 const socVoltageMax = ref('4.2');
 const ratedUsefulLife = ref('1000');
 const ratedCapacityAh = ref('');
+const dischargeCurrentSign = ref('');
 const controlEnabled = ref(false);
 
 const canCharge = computed(() =>
@@ -94,6 +95,7 @@ function validateForm(): string {
     soc_voltage_max: numberValue(socVoltageMax.value),
     rated_useful_life: numberValue(ratedUsefulLife.value),
     rated_capacity_ah: numberValue(ratedCapacityAh.value),
+    discharge_current_sign: numberValue(dischargeCurrentSign.value) as 1 | -1,
   });
 }
 
@@ -133,6 +135,7 @@ async function submitRegistration(): Promise<void> {
       soc_voltage_max: numberValue(socVoltageMax.value),
       rated_useful_life: numberValue(ratedUsefulLife.value),
       rated_capacity_ah: numberValue(ratedCapacityAh.value),
+      discharge_current_sign: numberValue(dischargeCurrentSign.value) as 1 | -1,
       control_enabled: controlEnabled.value,
     };
     await fleet.registerBattery(registration);
@@ -142,6 +145,7 @@ async function submitRegistration(): Promise<void> {
       'This secret is shown only once and is not stored in browser storage. Provision it securely to the matching device.';
     id.value = '';
     name.value = '';
+    dischargeCurrentSign.value = '';
     controlEnabled.value = false;
     formError.value = '';
   } catch (error) {
@@ -364,6 +368,14 @@ function stateTone(battery: { online: boolean; safe: boolean }): string {
             step="any"
             required
         /></label>
+        <label>
+          Discharge current polarity
+          <select v-model="dischargeCurrentSign" required>
+            <option disabled value="">Select after sensor calibration</option>
+            <option value="1">Positive current means discharge</option>
+            <option value="-1">Negative current means discharge</option>
+          </select>
+        </label>
         <label
           >Rated useful life (cycles)<input
             v-model="ratedUsefulLife"

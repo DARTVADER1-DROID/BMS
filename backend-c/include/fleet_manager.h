@@ -28,6 +28,7 @@ typedef struct {
     double soc_voltage_max;
     double rated_useful_life;
     double rated_capacity_ah;
+    int discharge_current_sign;
     bool control_enabled;
 } BmsFleetConfig;
 
@@ -57,6 +58,7 @@ typedef struct {
     pthread_mutex_t telemetry_lock;
     Bms bms;
     CycleCounter cycle_counter;
+    int discharge_current_sign;
     bool occupied;
 } BmsFleetEntry;
 
@@ -82,6 +84,7 @@ typedef struct {
     int64_t cycle_count;
     int64_t last_seen_unix;
     double rated_capacity_ah;
+    int discharge_current_sign;
     double accumulated_discharge_ah;
     double equivalent_full_cycles;
     double soc;

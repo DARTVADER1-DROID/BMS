@@ -13,6 +13,7 @@ int main(void)
 {
     char directory[128];
     char path[192];
+    char audit_path[192];
     CycleStore store;
     CycleCounter original;
     CycleCounter restored;
@@ -20,6 +21,7 @@ int main(void)
 
     (void)snprintf(directory, sizeof(directory), "./cycle-store-test-%ld", (long)getpid());
     (void)snprintf(path, sizeof(path), "%s/cycle-pack-1.json", directory);
+    (void)snprintf(audit_path, sizeof(audit_path), "%s/cycle-audit.jsonl", directory);
 
     assert(cycle_store_init(&store, directory));
     assert(cycle_counter_init(&original, 10.0, 3U, 2.5));
@@ -38,9 +40,12 @@ int main(void)
 
     assert(cycle_store_load(&store, "missing-pack", &restored));
     assert(!cycle_store_save(&store, "../outside", &restored));
+    assert(cycle_store_append_reset_audit(
+        &store, "pack-1", "test-admin", "completed", 3U, 2.5, 10.0));
 
     cycle_store_destroy(&store);
     assert(unlink(path) == 0);
+    assert(unlink(audit_path) == 0);
     assert(rmdir(directory) == 0);
     puts("Cycle store tests passed");
     return 0;

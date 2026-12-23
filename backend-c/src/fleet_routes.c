@@ -323,7 +323,7 @@ enum MHD_Result fleet_routes_handle(
         if (strcmp(method, MHD_HTTP_METHOD_POST) != 0) {
             return send_error(context, connection, 405, "method_not_allowed");
         }
-        if (admin_username == NULL || admin_username[0] == '\\0'
+        if (admin_username == NULL || admin_username[0] == '\0'
             || !auth_read_session(connection, username, sizeof(username))
             || strcmp(username, admin_username) != 0) {
             return send_error(context, connection, 403, "admin_required");

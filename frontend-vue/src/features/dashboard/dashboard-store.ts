@@ -91,9 +91,7 @@ function mapSnapshot(snapshot: FleetBatteryResponse): void {
     ...(!snapshot.safe && !snapshot.warning ? ['Battery safety interlock is active.'] : []),
   ];
   state.stale = !snapshot.online;
-  state.lastUpdated = snapshot.last_seen_unix > 0
-    ? new Date(snapshot.last_seen_unix * 1000)
-    : null;
+  state.lastUpdated = snapshot.last_seen_unix > 0 ? new Date(snapshot.last_seen_unix * 1000) : null;
   state.voltageHistory = appendHistory(state.voltageHistory, snapshot.voltage, 60);
   state.currentHistory = appendHistory(state.currentHistory, snapshot.current, 60);
   state.temperatureHistory = appendHistory(state.temperatureHistory, snapshot.temperature, 60);

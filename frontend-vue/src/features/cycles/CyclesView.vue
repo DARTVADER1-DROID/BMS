@@ -29,7 +29,8 @@ async function resetCycles(): Promise<void> {
         state.batteryId +
         ')? The previous count and partial Ah will be written to the audit log.',
     )
-  ) return;
+  )
+    return;
 
   resetBusy.value = true;
   message.value = '';
@@ -56,7 +57,9 @@ async function resetCycles(): Promise<void> {
     <div>
       <p class="eyebrow">BATTERY LIFECYCLE</p>
       <h1>Equivalent full cycles</h1>
-      <p class="muted">Automatically calculated from valid per-battery discharge-current samples.</p>
+      <p class="muted">
+        Automatically calculated from valid per-battery discharge-current samples.
+      </p>
     </div>
   </section>
 
@@ -80,9 +83,24 @@ async function resetCycles(): Promise<void> {
     <p v-if="error" class="notice notice-error" role="alert">{{ error }}</p>
 
     <section class="metric-grid metric-grid-three">
-      <MetricCard label="Equivalent full cycles" :value="metric(state.equivalentFullCycles, 3)" unit="EFC" tone="blue" />
-      <MetricCard label="Completed cycles" :value="state.cycleCount.toLocaleString()" unit="cycles" tone="green" />
-      <MetricCard label="Discharged capacity" :value="metric(state.accumulatedDischargeAh, 4)" unit="Ah" tone="amber" />
+      <MetricCard
+        label="Equivalent full cycles"
+        :value="metric(state.equivalentFullCycles, 3)"
+        unit="EFC"
+        tone="blue"
+      />
+      <MetricCard
+        label="Completed cycles"
+        :value="state.cycleCount.toLocaleString()"
+        unit="cycles"
+        tone="green"
+      />
+      <MetricCard
+        label="Discharged capacity"
+        :value="metric(state.accumulatedDischargeAh, 4)"
+        unit="Ah"
+        tone="amber"
+      />
     </section>
 
     <section class="lower-grid">
@@ -90,10 +108,25 @@ async function resetCycles(): Promise<void> {
         <p class="eyebrow">SELECTED BATTERY</p>
         <h2>{{ state.batteryName }}</h2>
         <dl class="details-list">
-          <div><dt>Battery ID</dt><dd>{{ state.batteryId }}</dd></div>
-          <div><dt>Rated capacity</dt><dd>{{ metric(state.ratedCapacityAh, 3) }} Ah</dd></div>
-          <div><dt>Fractional progress</dt><dd>{{ metric(state.accumulatedDischargeAh, 4) }} / {{ metric(state.ratedCapacityAh, 3) }} Ah</dd></div>
-          <div><dt>Hardware status</dt><dd>{{ state.hardwareConnected ? 'Online' : 'Offline' }}</dd></div>
+          <div>
+            <dt>Battery ID</dt>
+            <dd>{{ state.batteryId }}</dd>
+          </div>
+          <div>
+            <dt>Rated capacity</dt>
+            <dd>{{ metric(state.ratedCapacityAh, 3) }} Ah</dd>
+          </div>
+          <div>
+            <dt>Fractional progress</dt>
+            <dd>
+              {{ metric(state.accumulatedDischargeAh, 4) }} /
+              {{ metric(state.ratedCapacityAh, 3) }} Ah
+            </dd>
+          </div>
+          <div>
+            <dt>Hardware status</dt>
+            <dd>{{ state.hardwareConnected ? 'Online' : 'Offline' }}</dd>
+          </div>
         </dl>
         <button
           class="button button-secondary"
@@ -113,8 +146,8 @@ async function resetCycles(): Promise<void> {
         <h2>How EFC is measured</h2>
         <p class="muted">
           The backend integrates valid positive discharge-current samples over elapsed time.
-          Charging current is excluded. Each rated-capacity Ah of accumulated discharge advances
-          the completed cycle count by one.
+          Charging current is excluded. Each rated-capacity Ah of accumulated discharge advances the
+          completed cycle count by one.
         </p>
         <p class="muted small">
           Missing, invalid, duplicate or excessively delayed samples are not interpolated. The
